@@ -127,6 +127,7 @@ function Sync-GameAudioDll($gameDir, [switch]$Remove) {
         '34a6b6ff8ea82be2a4126892c1eef8605c531c765a1dc246d5679f356f1ef1ef'
         'd3ac6dd975ae058848ac28762a9d058c176d66abfa83b9bf1c3f34ffb981e25b'
         '79b112453542e284912de8d4c879c33ba1a84e18fdc0848a1cf5bc60dbac5faa'
+        'd3a43f5e7c6113d51176ff07879b4d96841064fd86766dfde1b49dac212e38d3'
     )
     $wanted = Get-SessionFileHash $ProxyDll
     if (Test-Path -LiteralPath $receipt) { $known += Get-Content -LiteralPath $receipt -TotalCount 1 }
@@ -480,7 +481,8 @@ function Update-Fields {
     $locked=$script:updateBusy -or $script:transferBusy -or $script:liveBusy -or $script:lobbyPreparing -or $script:lobbyPhase -in 'starting','started'
     if($updateCheck){
         $hasUpdate=$script:updatePrepared -or ($script:updateInfo -and $script:updateInfo.Available)
-        $updateCheck.Text=if($hasUpdate){'Update installieren'}else{'Auf Updates prüfen'}
+        $targetVersion=if($script:updatePrepared){$script:updatePrepared.Version}elseif($hasUpdate){$script:updateInfo.Version}
+        $updateCheck.Text=if($hasUpdate){"v$targetVersion installieren"}else{'Auf Updates prüfen'}
         $blocked=Get-LauncherCurrentUpdateBlock
         $updateCheck.Enabled=-not $script:updateJob -and -not $script:updateBusy -and (-not $hasUpdate -or -not $blocked)
         $updateZip.Enabled=-not $script:updateJob -and -not $script:updateBusy -and -not $blocked

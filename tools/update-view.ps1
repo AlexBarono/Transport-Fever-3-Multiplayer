@@ -61,7 +61,7 @@ function Update-LauncherUpdateJob {
             $script:updatePrepared=$result
             $apply=$script:updateAfterPrepare
             $updateStatus.Text="Version $($result.Version) ist geprüft. Mit einem Klick installieren und neu starten."
-            Write-LauncherLog "Update v$($result.Version) ist vorbereitet. Zum Installieren links auf 'Update installieren' klicken. Der vorherige Paketordner wird gesichert."
+            Write-LauncherLog "Update v$($result.Version) ist vorbereitet. Links auf 'v$($result.Version) installieren' klicken. Der vorherige Paketordner wird gesichert."
         }
     }catch{
         $updateStatus.Text='Update fehlgeschlagen. Details stehen im Protokoll.'

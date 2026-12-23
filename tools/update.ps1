@@ -64,7 +64,7 @@ function Open-LauncherUpdateResponse([string]$Url) {
 }
 
 function Get-LauncherUpdate([int]$CurrentVersion) {
-    $response=Open-LauncherUpdateResponse "https://github.com/$script:LauncherUpdateRepository/releases/latest/download/update.json"
+    $response=Open-LauncherUpdateResponse "https://github.com/$script:LauncherUpdateRepository/releases/latest/download/update.json?check=$([guid]::NewGuid().ToString('N'))"
     try{
         $stream=$response.GetResponseStream();$buffer=New-Object byte[] 16385;$count=0
         while($count -lt $buffer.Length){$read=$stream.Read($buffer,$count,$buffer.Length-$count);if(-not $read){break};$count+=$read}

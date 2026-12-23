@@ -58,7 +58,9 @@ jobs:
           . ./tools/update.ps1
           $checked=Get-LauncherUpdateArchive $package.Path ($package.ProbeVersion-1) $package.ProbeVersion
           Copy-Item -LiteralPath ([IO.Path]::ChangeExtension($package.Path,'.update.json')) -Destination release/update.json
-          "Windows-Paket mit Launcher-Updatefunktion. Beide PCs müssen dieselbe Version verwenden." | Set-Content -LiteralPath release/release-notes.txt -Encoding UTF8
+          $notes="Beide PCs benötigen v$($package.ProbeVersion). Spiel und Sitzung beenden und im Launcher auf Updates prüfen. Gespeicherte Freunde bleiben im selben Windows-Konto erhalten."
+          if($package.ProbeVersion -eq 72){$notes="Neu in v72 – Versionsnummer im Fenstertitel und auf dem Updateknopf. Aktualisierte Prüfung auf neue Releases. Auch von v71 aus aktualisieren. $notes"}
+          $notes | Set-Content -LiteralPath release/release-notes.txt -Encoding UTF8
       - name: Publish complete release
         if: github.event_name == 'push'
         env:
