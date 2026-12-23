@@ -1,8 +1,16 @@
 # Transport Fever 3 Multiplayer
 
-Experimenteller Community-Mod für zwei PCs: Straßen, Gleise, Bahnhöfe, Depots, Abriss, Linien, Fahrzeuge und Unternehmensänderungen werden zwischen zwei Spielen übertragen. Aktueller Stand: **Probe v70 / DLL v16**. **Beide PCs brauchen das v70-Paket.** Der Mitspieler empfängt den gemeinsamen Spielstand automatisch; der Gastgeber startet danach beide Spiele. Abweichungen bleiben Hinweise. Ein Neuabgleich erfolgt auf Wunsch des Gastgebers.
+Experimenteller Community-Mod für zwei PCs: Straßen, Gleise, Bahnhöfe, Depots, Abriss, Linien, Fahrzeuge und Unternehmensänderungen werden zwischen zwei Spielen übertragen. Aktueller Stand: **Probe v71 / DLL v16**. **Beide PCs brauchen das v71-Paket.** Der Mitspieler empfängt den gemeinsamen Spielstand automatisch; der Gastgeber startet danach beide Spiele. Abweichungen bleiben Hinweise. Ein Neuabgleich erfolgt auf Wunsch des Gastgebers.
 
 [Roadmap](docs/roadmap.md) · [Dokumentation](docs/README.md) · [Versionsverlauf](docs/versionsverlauf.md) · [v70: Zugersatz und Spieltempo](docs/v70-fahrzeugkosten-tempo.md)
+
+## Neu in v71
+
+Der Launcher prüft beim Öffnen des Windows-Pakets im Hintergrund auf neue Versionen. Bei einem Treffer genügt **Update installieren**. Freunde und Einladungen bleiben im selben Windows-Konto erhalten. Eine Verknüpfung zu `Start.bat` funktioniert nach dem Update weiter, weil der Paketpfad gleich bleibt.
+
+Nach einem Steam-Update das Spiel schließen und mit dem Launcher eine frische gemeinsame Sitzung vorbereiten. Beim Einrichten übernimmt der Launcher die neue signierte Original-DLL und baut die Menüergänzung aus dem aktuellen Spielarchiv neu auf. Das gemeinsame Spiel startet nach dem Laden automatisch. Bei unbekannten DLLs oder fremden Menüänderungen bricht die Einrichtung ab.
+
+[Testergebnisse für TF3-Build 40464 und Grenzen des lokalen Tests](docs/v71-steam-update.md)
 
 ## Neu in v70
 
@@ -30,7 +38,7 @@ Experimenteller Community-Mod für zwei PCs: Straßen, Gleise, Bahnhöfe, Depots
 
 ## Updates seit v66
 
-- **Updates direkt im Launcher:** Links auf **Auf Updates prüfen** und bei einer neuen Version auf **Update installieren** klicken. Der Launcher lädt das GitHub-Release, prüft es und startet nach dem Paketwechsel neu.
+- **Updates direkt im Launcher** funktionieren ab v66 über **Auf Updates prüfen** und **Update installieren**. Ab v71 läuft die erste Prüfung automatisch. Der Launcher lädt das GitHub-Release, prüft es und startet nach dem Paketwechsel neu.
 - **Update aus ZIP** funktioniert zusätzlich ohne GitHub-Anmeldung. ZIP auswählen, prüfen lassen und **Update installieren** klicken.
 - Der vorherige Paketordner bleibt als Sicherung erhalten. Die gespeicherte Interneteinladung bleibt bestehen. Zum Installieren das Spiel und die gemeinsame Sitzung vorher beenden; beide PCs aktualisieren.
 - Für Online-Downloads muss das Repository öffentlich sein und ein veröffentlichtes Release mit `update.json` und dem Windows-Paket enthalten. Der mitgelieferte GitHub-Workflow erstellt diese Dateien bei einem Versionstag automatisch. [Bedienung, Veröffentlichung und Tests](docs/v66-launcher-updates.md).
@@ -57,9 +65,9 @@ Experimenteller Community-Mod für zwei PCs: Straßen, Gleise, Bahnhöfe, Depots
 - **Haltestellen:** Ein nicht auslesbarer nativer Baubefehl verursacht keinen Lua-Fehler mehr; TF3 prüft den ursprünglichen Bau. Bereits unterschiedliche Parzellen und fehlende Haltestellen können weiterhin einen bewussten Neuabgleich erfordern.
 - Beide PCs aktualisieren. [Befunde vom 20. Oktober, Grenzen und Zwei-PC-Test](docs/v63-tempo-geld.md).
 
-## Ohne VPN starten (v70)
+## Ohne VPN starten (v71)
 
-1. Beide verwenden dasselbe v70-Windows-Paket und öffnen `Start.bat`.
+1. Beide verwenden dasselbe v71-Windows-Paket und öffnen `Start.bat`.
 2. Gastgeber: **Internet ohne VPN** öffnen. Beim ersten Start ist eine temporäre öffentliche IPv6 vorausgewählt, sofern verfügbar. Später wird die letzte noch verfügbare Adresse mit ihrem Internetport wiederhergestellt; die Verbindung öffnet automatisch. Bei Bedarf eine andere Adresse auswählen. Der öffentliche Internetport ist standardmäßig **TCP 47801**.
 3. Der Launcher prüft die Windows-Regel und fordert die Routerfreigabe an. Falls Windows Administratorrechte verlangt, bestätigen. **Einladung kopieren** und nur dem Mitspieler geben. Bei gleicher öffentlicher Adresse und gleichem Port gilt sie auch nach Neustarts weiter. Routerfehler stehen im Protokoll. Bei IPv6 müssen beide Anschlüsse IPv6 unterstützen; bei IPv4 kann CGNAT/DS-Lite eine direkte Freigabe verhindern.
 4. Mitspieler: **Beitreten**, die vollständige Einladung einfügen. Der Launcher verbindet sich automatisch. **Löschen** leert das Feld und beendet eine noch wartende Verbindung.
@@ -70,7 +78,7 @@ Der Internetweg benötigt keinen Vermittlungsserver. Er ersetzt jedoch keine feh
 
 ## Starten über euer gemeinsames VPN
 
-1. Dasselbe v70-Windows-Paket auf beiden PCs öffnen und das VPN verbinden.
+1. Dasselbe v71-Windows-Paket auf beiden PCs öffnen und das VPN verbinden.
 2. Gastgeber: **VPN / LAN**, passende Adresse auswählen, **Adresse kopieren**. Der Wartekanal öffnet automatisch. Für VPN/LAN gilt weiter **TCP + UDP 47800**; eine Routerfreigabe ist dafür nicht nötig.
 3. Mitspieler: **Beitreten**, Adresse einfügen (z. B. `100.80.12.4:47800`). Sobald verbunden, wählt und teilt der Gastgeber den Spielstand direkt im Hauptfenster. Beide brauchen dieselbe Paketversion und passende zusätzliche Mods.
 4. Der Gastgeber klickt den grünen Knopf **Spiel für beide starten**. Beide Spiele laden den geteilten Stand automatisch. Sobald beide Karten bereit sind, gemeinsam fortsetzen und bauen.
@@ -90,7 +98,7 @@ Nach einem frischen Git-Checkout zuerst die native DLL wie unter **Entwickeln un
 powershell -NoProfile -File tools/package.ps1
 ```
 
-Ausgabe: `release/TF3-Multiplayer-v70-Windows.zip` sowie die zugehörige `.update.json` mit Version, Größe und Prüfsumme. Die ZIP enthält außerdem eine vollständige Dateiliste mit Prüfsummen. Ein vorhandenes Paket lässt sich mit `-Force` ersetzen. Der Paketbau prüft Versionen, Moddateien und die mitgelieferte DLL; er verändert keine Spielinstallation. Die ZIP-Dateien werden lokal erzeugt und sind nicht im Git-Repository enthalten.
+Ausgabe: `release/TF3-Multiplayer-v71-Windows.zip` sowie die zugehörige `.update.json` mit Version, Größe und Prüfsumme. Die ZIP enthält außerdem eine vollständige Dateiliste mit Prüfsummen. Ein vorhandenes Paket lässt sich mit `-Force` ersetzen. Der Paketbau prüft Versionen, Moddateien und die mitgelieferte DLL; er verändert keine Spielinstallation. Die ZIP-Dateien werden lokal erzeugt und sind nicht im Git-Repository enthalten.
 
 ## Tests auf einem PC
 

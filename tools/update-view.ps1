@@ -12,11 +12,12 @@ function Get-LauncherCurrentUpdateBlock {
     return Get-LauncherUpdateBlockReason (Test-GameRunning) $busy $connected
 }
 
-function Start-LauncherUpdateCheck {
-    if($Preview -or $script:updateBusy -or $script:launcherClosing){return}
+function Start-LauncherUpdateCheck([switch]$Background) {
+    if($Preview -or $script:updateJob -or $script:updateBusy -or $script:launcherClosing){return}
+    if($Background -and ($script:updatePrepared -or $script:updateInfo)){return}
     if($script:updatePrepared){Start-LauncherUpdateApply;return}
     if($script:updateInfo -and $script:updateInfo.Available){Start-LauncherUpdatePreparation;return}
-    $script:updateBusy=$true;$script:updateOperation='check'
+    $script:updateBusy=-not $Background;$script:updateOperation='check'
     $updateStatus.Text='Suche nach einer neuen Version ...'
     try{
         $library=Join-Path $Root 'tools\update.ps1';$version=Get-LauncherPackageVersion $Root
@@ -28,7 +29,7 @@ function Start-LauncherUpdateCheck {
 }
 
 function Start-LauncherUpdatePreparation([string]$ZipPath='') {
-    if($Preview -or $script:updateBusy -or $script:launcherClosing){return}
+    if($Preview -or $script:updateJob -or $script:updateBusy -or $script:launcherClosing){return}
     $blocked=Get-LauncherCurrentUpdateBlock
     if($blocked){Write-LauncherLog $blocked;$updateStatus.Text=$blocked;return}
     try{$target=Assert-LauncherUpdateRoot $Root}catch{Write-LauncherLog $_.Exception.Message;return}

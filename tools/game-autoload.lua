@@ -1,6 +1,6 @@
 -- TF3MP_AUTOLOAD_V53
 -- Called from the original MainMenu recipe, after its ready/mod-management guards.
--- Use the game's own progress page, including startReadyGame after loading finishes.
+-- Use the native progress page without requesting a second manual Start click.
 return function(react, app, api, log, setPage)
     local tf3mpLaunchOnce = react.useRef(false)
     local tf3mpLaunchQuery = react.useRef(nil)
@@ -44,7 +44,6 @@ return function(react, app, api, log, setPage)
             saveGameId = pending.id,
             mission = info.mission or "",
             onMount = function()
-                app.setWaitForStartReadyGame()
                 app.loadGame(pending.id, false, info)
             end,
         })

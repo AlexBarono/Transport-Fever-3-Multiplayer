@@ -41,6 +41,7 @@ jobs:
       - name: Test launcher and friends
         run: |
           ./tests/run_launcher.ps1
+          ./tests/run_game_start.ps1
           ./tests/run_internet_launcher.ps1
           ./tests/run_friends.ps1
           ./tests/run_friends_ui.ps1

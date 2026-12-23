@@ -46,10 +46,20 @@ function Install-GameAutoload([string]$GameDir) {
             }
             return
         }
-        throw 'Die TF3-Menüeinrichtung wurde verändert. Mod entfernen oder die Spieldateien in Steam prüfen.'
+        # A new Steam index supersedes our old backup. Only replace files we own.
+        if($current -eq $saved.Patched -or
+            ((Test-Path -LiteralPath $backup) -and (Get-SessionFileHash $backup) -ne $saved.Original) -or
+            ((Test-Path -LiteralPath $loose) -and (Get-SessionFileHash $loose) -ne $saved.Bootstrap) -or
+            ((Test-Path -LiteralPath $helper) -and (Get-SessionFileHash $helper) -ne $saved.Helper)){
+            throw 'Die TF3-Menüeinrichtung wurde anderweitig verändert. Dateien bleiben zur Prüfung erhalten.'
+        }
+    } elseif((Test-Path -LiteralPath $loose) -or (Test-Path -LiteralPath $helper) -or (Test-Path -LiteralPath $backup)){
+        throw 'Eine andere Erweiterung verändert bereits das TF3-Hauptmenü. Die Datei wird nicht überschrieben.'
     }
-    if((Test-Path -LiteralPath $loose) -or (Test-Path -LiteralPath $helper)){throw 'Eine andere Erweiterung verändert bereits das TF3-Hauptmenü. Die Datei wird nicht überschrieben.'}
     $data=Get-Content -LiteralPath $manifest -Raw -Encoding UTF8 | ConvertFrom-Json
+    if($data.files -contains $entryName -or $data.files -contains 'gui/menu/tf3mp_autoload.lua'){
+        throw 'Das aktuelle Spielmenü verwendet bereits lose Dateien. Automatische Einrichtung abgebrochen.'
+    }
     $gui=@($data.archives | Where-Object {$_.fileName -eq 'gui.zip'})
     if($gui.Count -ne 1 -or @($gui[0].entries | Where-Object {$_.fileName -eq $entryName}).Count -ne 1){throw 'TF3-Hauptmenü wurde in dieser Version nicht eindeutig gefunden.'}
     $archive=Join-Path $base 'content/gui.zip'
@@ -73,16 +83,37 @@ function Install-GameAutoload([string]$GameDir) {
     $gui[0].entries=@($gui[0].entries | Where-Object {$_.fileName -ne $entryName})
     $data.files=@($data.files)+@($entryName,'gui/menu/tf3mp_autoload.lua')
     $json=$data | ConvertTo-Json -Depth 12 -Compress
-    Copy-Item -LiteralPath $manifest -Destination $backup -Force
-    $temp=$manifest+'.tf3mp-new'
+    # Validate everything before changing the old installation. Commit the index last.
+    $suffix='.tf3mp-'+[guid]::NewGuid().ToString('N')
+    $paths=@($backup,$loose,$helper,$record,$manifest)
+    $committed=@()
     try {
         [void][IO.Directory]::CreateDirectory((Split-Path -Parent $loose))
-        [IO.File]::WriteAllText($loose,$patched,(New-Object Text.UTF8Encoding($false)))
-        [IO.File]::WriteAllText($helper,$bootstrap,(New-Object Text.UTF8Encoding($false)))
-        [IO.File]::WriteAllText($temp,$json,(New-Object Text.UTF8Encoding($false)))
-        @{Original=$current;Patched=(Get-SessionFileHash $temp);Bootstrap=(Get-SessionFileHash $loose);Helper=(Get-SessionFileHash $helper)} | ConvertTo-Json | Set-Content -LiteralPath $record -Encoding ASCII
-        Move-Item -LiteralPath $temp -Destination $manifest -Force
-    } finally{if(Test-Path -LiteralPath $temp){Remove-Item -LiteralPath $temp -Force}}
+        Copy-Item -LiteralPath $manifest -Destination ($backup+$suffix)
+        $utf8=New-Object Text.UTF8Encoding($false)
+        [IO.File]::WriteAllText($loose+$suffix,$patched,$utf8)
+        [IO.File]::WriteAllText($helper+$suffix,$bootstrap,$utf8)
+        [IO.File]::WriteAllText($manifest+$suffix,$json,$utf8)
+        @{Original=$current;Patched=(Get-SessionFileHash ($manifest+$suffix));Bootstrap=(Get-SessionFileHash ($loose+$suffix));Helper=(Get-SessionFileHash ($helper+$suffix))} | ConvertTo-Json | Set-Content -LiteralPath ($record+$suffix) -Encoding ASCII
+        if((Get-SessionFileHash ($backup+$suffix)) -ne $current -or (Get-SessionFileHash $manifest) -ne $current){
+            throw 'TF3 wird gerade aktualisiert. Bitte erneut versuchen, sobald Steam fertig ist.'
+        }
+        foreach($path in $paths){
+            if(Test-Path -LiteralPath $path){[IO.File]::Replace($path+$suffix,$path,$path+$suffix+'.old')}
+            else{[IO.File]::Move($path+$suffix,$path)}
+            $committed=@($path)+$committed
+        }
+    } catch {
+        foreach($path in $committed){
+            $old=$path+$suffix+'.old'
+            if(Test-Path -LiteralPath $old){Move-Item -LiteralPath $old -Destination $path -Force}
+            else{Remove-Item -LiteralPath $path}
+        }
+        throw
+    } finally {
+        foreach($path in $paths){if(Test-Path -LiteralPath ($path+$suffix)){Remove-Item -LiteralPath ($path+$suffix)}}
+    }
+    foreach($path in $committed){if(Test-Path -LiteralPath ($path+$suffix+'.old')){Remove-Item -LiteralPath ($path+$suffix+'.old')}}
 }
 
 function Remove-GameAutoload([string]$GameDir) {

@@ -105,6 +105,63 @@ function Read-Ini($path) {
 	return $cfg
 }
 
+function Test-UrbanAudioDll($path) {
+    $sig = Get-AuthenticodeSignature -LiteralPath $path
+    return ($sig.Status -eq 'Valid' -and $sig.SignerCertificate.Subject -match '(^|,\s*)CN=Urban Games( GmbH)?,')
+}
+
+function Sync-GameAudioDll($gameDir, [switch]$Remove) {
+    $dll = Join-Path $gameDir 'alut.dll'
+    $orig = Join-Path $gameDir 'alut_orig.dll'
+    $hasBackup = Test-Path -LiteralPath $orig
+    $hasDll = Test-Path -LiteralPath $dll
+    if ($Remove -and !$hasBackup) { return }
+    if ($hasBackup -and !(Test-UrbanAudioDll $orig)) {
+        throw 'Die gesicherte alut_orig.dll ist kein signiertes Original von Urban Games. Dateien unverändert.'
+    }
+    $original = $hasDll -and (Test-UrbanAudioDll $dll)
+    # Release builds of the same bridge version can have different PE timestamps.
+    $receipt = Join-Path $gameDir 'alut_proxy.sha256'
+    $known = @(
+        '1d30449b44cd08cbcaaf3db4580f62092c3f77f8bfe11cdd9523bde19d4cd28e'
+        '34a6b6ff8ea82be2a4126892c1eef8605c531c765a1dc246d5679f356f1ef1ef'
+        'd3ac6dd975ae058848ac28762a9d058c176d66abfa83b9bf1c3f34ffb981e25b'
+        '79b112453542e284912de8d4c879c33ba1a84e18fdc0848a1cf5bc60dbac5faa'
+    )
+    $wanted = Get-SessionFileHash $ProxyDll
+    if (Test-Path -LiteralPath $receipt) { $known += Get-Content -LiteralPath $receipt -TotalCount 1 }
+    $installed = if ($hasDll) { Get-SessionFileHash $dll }
+    if (!$original -and $hasDll -and $installed -ne $wanted -and $installed -notin $known) {
+        throw 'Unbekannte alut.dll. Bitte die Spieldateien in Steam prüfen. Die Datei wurde nicht überschrieben.'
+    }
+    if ($Remove) {
+        # Steam may already have restored a newer original.
+        if ($original) { Remove-Item -LiteralPath $orig }
+        else { Move-Item -LiteralPath $orig -Destination $dll -Force }
+        if (Test-Path -LiteralPath $receipt) { Remove-Item -LiteralPath $receipt }
+        return
+    }
+    if (!$original) {
+        if (!$hasBackup) { throw 'Original-DLL fehlt. Bitte die Spieldateien in Steam prüfen.' }
+        if ($installed -eq $wanted) {
+            Set-Content -LiteralPath $receipt -Value $wanted -Encoding ASCII
+            return
+        }
+    }
+    # Stage beside the destination. Never move the working DLL out of the way.
+    $temp = $dll + '.' + [guid]::NewGuid().ToString('N')
+    try {
+        if ($original) {
+            Copy-Item -LiteralPath $dll -Destination $temp
+            Move-Item -LiteralPath $temp -Destination $orig -Force
+        }
+        Copy-Item -LiteralPath $ProxyDll -Destination $temp
+        Unblock-File -LiteralPath $temp -ErrorAction SilentlyContinue
+        Move-Item -LiteralPath $temp -Destination $dll -Force
+        Set-Content -LiteralPath $receipt -Value $wanted -Encoding ASCII
+    } finally { if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp } }
+}
+
 function Install-All($gameDir, $mode, $port, $partner, $steam, $test = '', $session = $null, $transport = '') {
 	if (Test-GameRunning) { throw 'Transport Fever 3 läuft noch. Bitte zuerst das Spiel beenden.' }
 	if ($mode -in 'host','client' -and -not $test -and -not $session) {
@@ -114,18 +171,7 @@ function Install-All($gameDir, $mode, $port, $partner, $steam, $test = '', $sess
 	if (-not (Test-Path (Join-Path $gameDir 'alut.dll'))) { throw "Im Spielordner fehlt alut.dll:`n$gameDir" }
 	if (-not (Test-Path $ProxyDll)) { throw "Die mitgelieferte DLL fehlt:`n$ProxyDll" }
 
-	$dll = Join-Path $gameDir 'alut.dll'
-	$orig = Join-Path $gameDir 'alut_orig.dll'
-	if (-not (Test-Path $orig)) {
-		# Beim ersten Mal muss alut.dll das signierte Original sein, sonst nicht umbenennen.
-		$sig = Get-AuthenticodeSignature $dll
-		if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Urban Games') {
-			throw "alut.dll im Spielordner ist nicht das Original von Urban Games.`nBitte in Steam 'Dateien auf Fehler überprüfen' ausführen und erneut versuchen."
-		}
-		Move-Item $dll $orig
-	}
-	Copy-Item $ProxyDll $dll -Force
-	Unblock-File $dll -ErrorAction SilentlyContinue
+	Sync-GameAudioDll $gameDir
 
 	$ini = @('[net]', "mode=$mode", "port=$port")
 	if ($transport -eq 'internet') { $ini += 'transport=internet' }
@@ -150,9 +196,7 @@ function Install-All($gameDir, $mode, $port, $partner, $steam, $test = '', $sess
 function Uninstall-All($gameDir, $steam) {
 	if (Test-GameRunning) { throw 'Transport Fever 3 läuft noch. Bitte zuerst das Spiel beenden.' }
 	Remove-GameAutoload $gameDir
-	$dll = Join-Path $gameDir 'alut.dll'
-	$orig = Join-Path $gameDir 'alut_orig.dll'
-	if (Test-Path $orig) { Move-Item $orig $dll -Force }
+	Sync-GameAudioDll $gameDir -Remove
 	foreach ($f in 'alut_proxy.ini','alut_session.json') {
 		$p = Join-Path $gameDir $f
 		if (Test-Path $p) { Remove-Item $p -Force }
@@ -438,8 +482,8 @@ function Update-Fields {
         $hasUpdate=$script:updatePrepared -or ($script:updateInfo -and $script:updateInfo.Available)
         $updateCheck.Text=if($hasUpdate){'Update installieren'}else{'Auf Updates prüfen'}
         $blocked=Get-LauncherCurrentUpdateBlock
-        $updateCheck.Enabled=-not $script:updateBusy -and (-not $hasUpdate -or -not $blocked)
-        $updateZip.Enabled=-not $script:updateBusy -and -not $blocked
+        $updateCheck.Enabled=-not $script:updateJob -and -not $script:updateBusy -and (-not $hasUpdate -or -not $blocked)
+        $updateZip.Enabled=-not $script:updateJob -and -not $script:updateBusy -and -not $blocked
     }
     $ipBox.Enabled=$clientRadio.Checked -and -not $locked
     $portBox.Enabled=-not $loopRadio.Checked -and -not $script:internetTunnel -and -not $locked
@@ -1060,7 +1104,12 @@ $timer.Add_Tick({
 		}
 	} catch { $script:liveBusy = $false; Write-LauncherLog "Zeitgeber: $($_.Exception.Message)" }
 })
-$form.Add_Shown({ if($Preview){return}; Write-LauncherLog "Launcher gestartet ($(Split-Path -Leaf $Root))"; $timer.Start() })
+$form.Add_Shown({
+    if($Preview){return}
+    Write-LauncherLog "Launcher gestartet ($(Split-Path -Leaf $Root))"
+    $timer.Start()
+    if(Test-Path -LiteralPath (Join-Path $Root 'package-manifest.json')){Start-LauncherUpdateCheck -Background}
+})
 # v34: das normale X schließt den Launcher immer, auch während einer Übertragung. Laufende Schritte
 # werden abgebrochen; danach endet der (versteckte) PowerShell-Prozess sicher.
 $form.Add_FormClosing({ $script:launcherClosing=$true; $script:transferCancel = $true; Stop-LauncherUpdateJob; Close-LauncherLobby; if(-not $Preview){Write-LauncherLog 'Launcher geschlossen'}; Stop-LauncherInternet })

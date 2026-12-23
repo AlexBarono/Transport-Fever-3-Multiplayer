@@ -42,6 +42,15 @@ function Prepare-LauncherUpdate([string]$Root,$Update,[string]$ZipPath,[string]$
 }
 '@
     Add-Content -LiteralPath $library -Value $fixture -Encoding UTF8
+    Start-LauncherUpdateCheck -Background
+    Check ($script:updateJob -and -not $script:updateBusy) 'Startup update check locks the session'
+    $started=$script:updateJob.Id
+    Start-LauncherUpdateCheck
+    Check ($script:updateJob.Id -eq $started) 'Concurrent check replaced the startup job'
+    Wait-Update
+    Start-LauncherUpdateCheck -Background
+    Check ($script:updateInfo.Available -and -not $script:updateJob -and !$script:applyCalls) 'Startup check installed without a click'
+    $script:updateInfo=$null
     Start-LauncherUpdateCheck
     Check ($script:updateBusy -and [bool]$script:updateJob) 'Update check blocks or failed to start a background job'
     Wait-Update

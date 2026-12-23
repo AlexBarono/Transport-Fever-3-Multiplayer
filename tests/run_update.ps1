@@ -137,6 +137,11 @@ function Move-Item {
     # The helper must ignore modifications to previously extracted staging files.
     [IO.File]::WriteAllText((Join-Path $prepared.Directory 'package\README.md'),'tampered stage')
     $env:LOCALAPPDATA=Join-Path $testRoot 'profile'
+    . (Join-Path $PSScriptRoot '..\tools\friends.ps1')
+    . (Join-Path $PSScriptRoot '..\tools\internet.ps1')
+    $invite=New-InternetInvitation '2001:db8::1' 47801 ('a'*64) ('b'*64)
+    $contact=Save-LauncherFriend 'Update Test' $invite
+    $friendsHash=(Get-FileHash -LiteralPath (Get-LauncherFriendsPath)).Hash
     $identity=Join-Path $env:LOCALAPPDATA 'TF3MP\Internet\host-identity.dat'
     [void][IO.Directory]::CreateDirectory((Split-Path -Parent $identity));[IO.File]::WriteAllText($identity,'unchanged identity')
     $helper=Join-Path $prepared.Directory 'apply-update.ps1'
@@ -166,6 +171,9 @@ function Move-Item {
     Check ($backups.Count -eq 1 -and (Get-LauncherPackageVersion $backups[0].FullName) -eq 66) 'Old version not preserved'
     Check ([IO.File]::ReadAllText((Join-Path $backups[0].FullName 'personal-note.txt')) -eq 'retain in backup') 'Extra user file lost'
     Check ([IO.File]::ReadAllText($identity) -eq 'unchanged identity') 'Invitation identity changed'
+    $restored=@(Get-LauncherFriends)
+    Check ($restored.Count -eq 1 -and $restored[0].Id -eq $contact.Id -and $restored[0].Name -eq $contact.Name -and $restored[0].Address -eq $invite) 'Saved friend did not survive update'
+    Check ((Get-FileHash -LiteralPath (Get-LauncherFriendsPath)).Hash -eq $friendsHash) 'Encrypted contacts changed during upgrade'
     Check (-not (Test-Path -LiteralPath $prepared.Directory)) 'Completed work directory not cleaned'
     $deadline=[DateTime]::UtcNow.AddSeconds(5)
     while(-not (Test-Path -LiteralPath (Join-Path $portable 'launcher\restart-proof.txt')) -and [DateTime]::UtcNow -lt $deadline){Start-Sleep -Milliseconds 50}

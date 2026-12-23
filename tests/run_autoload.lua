@@ -15,7 +15,6 @@ local function scenario(value, included, metadata_error)
     env.app={SaveGameNamespace={getSavegame=function() return 'local' end},
         findAllSavegames=function() return {{saveName='Meine Welt.2 ä',path='correct-path'}} end,
         getSavegameInfo=function(id) return {isCompleted=function() return completed end,get=function() return {info=info,errorMsg=metadata_error or ''} end} end,
-        setWaitForStartReadyGame=function() end,
         loadGame=function(id,editor,details) loads[#loads+1]={id=id,details=details} end}
     env.setPage=function(page,params) pages[#pages+1]=page; params.onMount() end
     local attach = assert(load(source,'autoload','t',env))()

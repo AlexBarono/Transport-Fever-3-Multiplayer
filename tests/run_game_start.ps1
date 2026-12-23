@@ -44,6 +44,23 @@ try{
     Request-GameAutoload $fixture 'Welt'
     [IO.File]::WriteAllText($manifest,$index+' ')
     $updated=Get-SessionFileHash $manifest
+    $prior=[IO.File]::ReadAllText($loose)
+    [IO.File]::WriteAllText($loose,'foreign menu')
+    $rejected=$false;try{Install-GameAutoload $fixture}catch{$rejected=$true}
+    Check ($rejected -and [IO.File]::ReadAllText($loose) -eq 'foreign menu') 'Steam update clobbered another menu mod'
+    [IO.File]::WriteAllText($loose,$prior)
+    [IO.File]::WriteAllText($manifest,$index.Replace('main_menu.tl','changed.tl'))
+    $rejected=$false;try{Install-GameAutoload $fixture}catch{$rejected=$true}
+    Check ($rejected -and (Get-SessionFileHash ($manifest+'.tf3mp-original')) -eq $original) 'Unsupported update changed backup'
+    [IO.File]::WriteAllText($manifest,$index+' ')
+    Install-GameAutoload $fixture
+    Install-GameAutoload $fixture
+    Check ((Get-SessionFileHash ($manifest+'.tf3mp-original')) -eq $updated) 'Steam update backup was not refreshed'
+    Remove-GameAutoload $fixture
+    Check ((Get-SessionFileHash $manifest) -eq $updated) 'Removed update did not restore new index'
+    Install-GameAutoload $fixture
+    [IO.File]::WriteAllText($manifest,$index+'  ')
+    $updated=Get-SessionFileHash $manifest
     Remove-GameAutoload $fixture
     Check ((Get-SessionFileHash $manifest) -eq $updated) 'Uninstall replaced an updated game index with an old backup'
     [IO.File]::WriteAllText($loose,'another menu mod')
@@ -53,6 +70,30 @@ try{
     [IO.File]::WriteAllText((Join-Path $fixture 'alut_proxy.log'),"2000-01-01 10:00:00 [42] launcher: autoload failed: stale`r`n$((Get-Date).ToString('yyyy-MM-dd HH:mm:ss')) [43] launcher: autoload failed: save metadata unavailable")
     Check ((Get-GameAutoloadFailure $fixture ([DateTime]::UtcNow)) -eq 'save metadata unavailable') 'Current automatic-load error is not reported'
     Check ((Get-GameAutoloadFailure $fixture ([DateTime]::UtcNow.AddMinutes(2))) -eq '') 'Old load error is shown in a later launch'
+    # Model the signed game audio files in a temporary game folder.
+    function Test-UrbanAudioDll($path){return [IO.File]::ReadAllText($path) -in 'original','updated'}
+    $dll=Join-Path $fixture 'alut.dll'; $orig=Join-Path $fixture 'alut_orig.dll'
+    [IO.File]::WriteAllText($dll,'original')
+    Sync-GameAudioDll $fixture
+    Check ([IO.File]::ReadAllText($orig) -eq 'original') 'First audio backup missing'
+    [IO.File]::WriteAllText($dll,'updated')
+    Sync-GameAudioDll $fixture
+    Sync-GameAudioDll $fixture
+    Check ((Get-SessionFileHash $dll) -eq (Get-SessionFileHash $ProxyDll) -and [IO.File]::ReadAllText($orig) -eq 'updated') 'Audio backup stale after update'
+    $previousProxy=$ProxyDll
+    $ProxyDll=Join-Path $fixture 'new-proxy.dll'
+    [IO.File]::WriteAllText($ProxyDll,'new build')
+    Sync-GameAudioDll $fixture
+    Check ([IO.File]::ReadAllText($dll) -eq 'new build' -and [IO.File]::ReadAllText($orig) -eq 'updated') 'Different build failed to upgrade in place'
+    $ProxyDll=$previousProxy
+    Sync-GameAudioDll $fixture -Remove
+    Check ([IO.File]::ReadAllText($dll) -eq 'updated') 'Old audio DLL restored'
+    [IO.File]::WriteAllText($orig,'original')
+    Sync-GameAudioDll $fixture -Remove
+    Check ([IO.File]::ReadAllText($dll) -eq 'updated') 'Uninstall downgraded Steam-restored original'
+    [IO.File]::WriteAllText($dll,'unknown')
+    $rejected=$false;try{Sync-GameAudioDll $fixture}catch{$rejected=$true}
+    Check ($rejected -and [IO.File]::ReadAllText($dll) -eq 'unknown') 'Unknown DLL overwritten'
     # Shutdown dispatch uses the tested close/force adapter, only when the game is running.
     $script:fakeRunning=$false; $script:stops=0
     function Test-GameRunning{return $script:fakeRunning}
