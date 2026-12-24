@@ -39,6 +39,9 @@ $desktopWidth=$desktop[0];$desktopHeight=$desktop[1]
 foreach($scale in @(1.0,1.5,2.0)){
     . (Join-Path $root 'launcher\view.ps1')
     try{
+        $installed=Get-LauncherPackageVersion $root
+        Check ($form.Text -match "Multiplayer v$installed \(\d+\.\d+\.\d+\)$") 'Launcher title must include build and release version'
+        Check ($sideFooter.Controls[0].Text.Contains($displayVersion)) 'Sidebar and title versions differ'
         $script:presence=[pscustomobject]@{Connected=$true};$hostRadio.Checked=$true;Update-Fields
         $maxBounds=New-Object Drawing.Rectangle($physicalArea.X,$physicalArea.Y,([Math]::Min($desktopWidth,$physicalArea.Width)),([Math]::Min($desktopHeight,$physicalArea.Height)))
         [Windows.Forms.Form].GetProperty('MaximizedBounds',[Reflection.BindingFlags]'Instance,NonPublic').SetValue($form,$maxBounds.PSObject.BaseObject,$null)

@@ -55,7 +55,7 @@ function Update-LauncherUpdateJob {
         if($job.State -ne 'Completed' -or -not $result){throw 'Der Updatevorgang wurde nicht abgeschlossen.'}
         if($script:updateOperation -eq 'check'){
             $script:updateInfo=$result
-            $updateStatus.Text=if($result.Available){"Version $($result.Version) ist verfügbar. Zum Installieren klicken."}else{"Version $(Get-LauncherPackageVersion $Root) ist aktuell."}
+            $updateStatus.Text=if($result.Available){"Version $($result.Version) ist verfügbar. Zum Installieren klicken."}else{"$displayVersion ist aktuell."}
             if($result.Available){Write-LauncherLog "Update v$($result.Version) ist verfügbar. Beide PCs benötigen dasselbe Paket."}
         }else{
             $script:updatePrepared=$result

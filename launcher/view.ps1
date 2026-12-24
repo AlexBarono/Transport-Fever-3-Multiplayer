@@ -6,7 +6,10 @@ $Card=[Drawing.ColorTranslator]::FromHtml('#1D2836');$TextColor=[Drawing.ColorTr
 $Muted=[Drawing.ColorTranslator]::FromHtml('#AFBDCF');$Accent=[Drawing.ColorTranslator]::FromHtml('#60CDFF')
 $script:launcherPage='session';$script:layoutBusy=$false
 $form=New-Object Windows.Forms.Form
-$form.Text='Transport Fever 3 | Multiplayer v72'
+$componentVersions='Probe v73 / Bridge v16'
+$releaseVersion='0.72.1'
+$displayVersion="v$(Get-LauncherPackageVersion $Root) ($releaseVersion)"
+$form.Text="Transport Fever 3 | Multiplayer $displayVersion"
 $area=Get-LauncherWorkingArea
 $form.ClientSize=New-Object Drawing.Size([Math]::Min(1160,$area.Width-60),[Math]::Min(1000,$area.Height-80))
 $form.MinimumSize=New-Object Drawing.Size(980,700)
@@ -40,7 +43,7 @@ $workspace=New-Panel $form 232 0 ($form.ClientSize.Width-232) $form.ClientSize.H
 $workspace.Dock='Fill';$workspace.Padding=New-Object Windows.Forms.Padding(24)
 $side=New-Panel $form 0 0 232 $form.ClientSize.Height $Sidebar;$side.Dock='Left'
 $sideFooter=New-Panel $side 0 0 232 44 $Sidebar;$sideFooter.Dock='Bottom'
-New-Label $sideFooter 'Probe v72  /  Bridge v16' 24 12 184 22 9 $Muted|Out-Null
+New-Label $sideFooter ($componentVersions.Replace(' / ', " ($releaseVersion) / ")) 16 12 208 22 9 $Muted|Out-Null
 $sideBody=New-Panel $side 0 0 232 650 $Sidebar;$sideBody.Dock='Fill';$sideBody.AutoScroll=$true
 $sideBody.AutoScrollMinSize=New-Object Drawing.Size(210,636)
 $sideBody.BringToFront()

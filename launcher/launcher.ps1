@@ -123,6 +123,7 @@ function Sync-GameAudioDll($gameDir, [switch]$Remove) {
     # Release builds of the same bridge version can have different PE timestamps.
     $receipt = Join-Path $gameDir 'alut_proxy.sha256'
     $known = @(
+        '98faa5409dc2f5813284017392973cd6a5792e3dc12adc5b7f8514a074b12d4e'
         '1d30449b44cd08cbcaaf3db4580f62092c3f77f8bfe11cdd9523bde19d4cd28e'
         '34a6b6ff8ea82be2a4126892c1eef8605c531c765a1dc246d5679f356f1ef1ef'
         'd3ac6dd975ae058848ac28762a9d058c176d66abfa83b9bf1c3f34ffb981e25b'

@@ -58,6 +58,10 @@ $descriptionVersion = 'Probe v' + [regex]::Escape($probeVersion) + '\s*/\s*bridg
 if ([string]$metadata.description -notmatch $descriptionVersion) { throw 'Mod metadata and source versions do not match.' }
 $view = [IO.File]::ReadAllText((Get-PackageSource 'launcher/view.ps1'))
 if ($view -notmatch ('Probe v' + [regex]::Escape($probeVersion) + '\s*/\s*Bridge v' + [regex]::Escape($bridgeVersion) + '\b')) { throw 'The launcher version label does not match the source.' }
+$releaseMatch = [regex]::Match($view, "(?m)^\x24releaseVersion='(\d+\.\d+\.\d+)'")
+if (-not $releaseMatch.Success) { throw 'Launcher release version missing.' }
+$releaseVersion = $releaseMatch.Groups[1].Value
+if (-not $metadata.description.Contains("Probe v$probeVersion / bridge v$bridgeVersion ($releaseVersion)")) { throw 'Launcher and mod release versions differ.' }
 $readme = [IO.File]::ReadAllText((Get-PackageSource 'README.md'))
 if ($readme -notmatch ('Aktueller Stand:\s+\*\*Probe v' + [regex]::Escape($probeVersion) + '\s*/\s*DLL v' + [regex]::Escape($bridgeVersion) + '\*\*')) { throw 'README current-version label does not match the source.' }
 
@@ -168,6 +172,7 @@ try {
 	[pscustomobject]@{
 		Path = $target
 		ProbeVersion = $probeVersion
+		ReleaseVersion = $releaseVersion
 		BridgeVersion = $bridgeVersion
 		FileCount = $expected.Count
 		Bytes = (Get-Item -LiteralPath $target).Length

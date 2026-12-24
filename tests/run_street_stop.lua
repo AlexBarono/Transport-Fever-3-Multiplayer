@@ -12,11 +12,11 @@ local function test(name, fn)
 	local ok, err = pcall(fn)
 	if ok then passed = passed + 1 else failures = failures + 1; print("FAIL " .. name .. ": " .. tostring(err)) end
 end
-local function fixture()
-	local f = assert(io.open("tests/fixtures/street-stop-parcel-v61.b5", "r"))
+local function fixture(name)
+	local f = assert(io.open("tests/fixtures/" .. (name or "street-stop-parcel-v61") .. ".b5", "r"))
 	local data = assert(build.deserialize(f:read("*l"))); f:close()
 	assert(build.resolve(data, {
-		find_node = function(p) return p.x > -900 and 70718 or 71018 end,
+		find_node = function(p) return p.x == data.removed_segments[1].p0.x and 70718 or 71018 end,
 		find_edge = function() return 71019 end,
 	}))
 	return data
@@ -32,7 +32,7 @@ local function mock(options)
 		Vec3f = { new = function(x, y, z) return { x = x, y = y, z = z } end } }
 	local parcel_data = options.parcels or { leftEntities = { 71042 }, rightParcels = {} }
 	local engine = { system = {
-		parcelSystem = { getParcelData = function(id) assert(id == 71019); return copy(parcel_data) end },
+		parcelSystem = { getSegment2ParcelData = function() return { [71019] = copy(parcel_data) } end },
 		townBuildingSystem = { hasBuilding = function(id)
 			assert(id == 71042 or id == 71043); return options.occupied == true
 		end },
@@ -73,7 +73,7 @@ local function mock(options)
 	m.env = { api = { type = types, engine = engine, cmd = cmd } }
 	function m.run()
 		local result
-		local ok, message = build.replay(m.env, fixture(), { player = 63166,
+		local ok, message = build.replay(m.env, fixture(options.name), { player = 63166,
 			log = function(l) m.logs[#m.logs + 1] = l end,
 			on_result = function(_, success, _, outcome) result = { success = success, outcome = outcome } end,
 		})
@@ -164,6 +164,24 @@ test("ordinary rail and construction commands bypass the stop-only composition",
 		assert(build.prepare_stop_parcels(m.env, source, command, context) == command)
 	end
 	assert(m.helpers == 0 and #m.constructed == 0 and #m.sent == 0)
+end)
+
+test("recorded two-sided stops never query a missing street parcel directly", function()
+	for _, name in ipairs({ "street-stop-v71", "street-stop-v72" }) do
+		for _, opaque in ipairs({ true, false }) do
+			local m = mock({ name = name, opaque = opaque, existing = { 71042 } })
+			local direct, maps = 0, 0
+			local system = m.env.api.engine.system.parcelSystem
+			system.getParcelData = function() direct = direct + 1; error("unsafe direct lookup") end
+			system.getSegment2ParcelData = function() maps = maps + 1; return {} end
+			local ok, message, result = m.run()
+			assert(ok and result.success and result.outcome.built, tostring(message))
+			assert(direct == 0 and maps == (opaque and 0 or 1))
+			assert(#m.sent == 1 and #m.constructed == 1 and m.helpers == 0)
+			local proposal = (m.payloads[m.sent[1]] or m.sent[1].proposal).proposal
+			assert(#proposal.edgeObjectsToAdd == 2 and #proposal.removedSegments == 1)
+		end
+	end
 end)
 
 test("opaque native commands execute the original build once without a preview nil error", function()

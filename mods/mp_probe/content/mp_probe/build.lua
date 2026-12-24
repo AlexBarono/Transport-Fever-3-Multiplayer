@@ -1746,13 +1746,24 @@ function build.prepare_stop_parcels(env, source, command, context, log)
 		if is_stop then return sp.edgesToRemove[1] end
 	end)
 	if not eligible or removed == nil then return command end
+	-- Command<T> is opaque in the shipped TF3 binding. Only its execution
+	-- callback exposes WorldBuildProposalCommandData. Never assume the test
+	-- model's command.proposal exists, nor execute a demolition to obtain it.
+	local readable, proposal = pcall(function() return command.proposal end)
+	if not readable or not proposal then
+		if log then log("street stop: command preview unavailable; native build validates attached parcels") end
+		return command
+	end
 	local available, parcels = pcall(function()
 		return api.engine.system.parcelSystem
 	end)
 	if not available or not parcels then return command end
 	local ok, result = pcall(function()
 		assert(type(removed) == "number" and removed >= 0 and removed % 1 == 0, "invalid replaced street entity")
-		local parcel_data = parcels.getParcelData(removed)
+		-- TF3 40464 can fault inside getParcelData for a street with no entry.
+		-- A native access violation cannot be caught with pcall. Use the sparse map.
+		local by_segment = parcels.getSegment2ParcelData()
+		local parcel_data = by_segment[removed]
 		if parcel_data == nil then return command end
 		local ids, seen, lists = {}, {}, 0
 		-- leftEntities/rightParcels are the shipped ParcelData fields. Accept the symmetrical
@@ -1771,14 +1782,6 @@ function build.prepare_stop_parcels(env, source, command, context, log)
 		end
 		assert(lists > 0, "attached street parcel lists unreadable")
 		if #ids == 0 then return command end
-		-- Command<T> is opaque in the shipped TF3 binding. Only its execution
-		-- callback exposes WorldBuildProposalCommandData. Never assume the test
-		-- model's command.proposal exists, nor execute a demolition to obtain it.
-		local readable, proposal = pcall(function() return command.proposal end)
-		if not readable or not proposal then
-			if log then log("street stop: command preview unavailable; native build validates attached parcels") end
-			return command
-		end
 		local existing, included = proposal.toRemove, {}
 		assert(existing ~= nil and #existing <= 8192, "expanded proposal removals unreadable")
 		for i = 1, #existing do included[existing[i]] = true end
