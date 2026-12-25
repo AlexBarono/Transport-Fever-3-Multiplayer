@@ -208,7 +208,38 @@ finally:
     pending_world.mp_stop(); probe.close()
 print("PASS no gameplay before HELLO and both loaded worlds; health status exposes and clears peer comparison", flush=True)
 
-for key, reason in (("id", "session differs"), ("game", "game build differs"),
+port = free_port(); claimed = dll("host", port, "stray-before-partner"); stray, probe = bind(), bind()
+try:
+    changed = dict(MANIFEST); changed["id"] = "f" * 32
+    for packet in (hello(changed), b"TF3MP/1 HELLO client proto=2 session=old",
+                   b"TF3MP/1 HELLO client proto=3 session=first"):
+        send_probe(stray, port, packet)
+        answer = await_packet(stray, b"REFUSE")
+        assert answer == b"TF3MP/1 REFUSE", answer
+    send_probe(stray, port, b"TF3MP/1 STATE health ck=1 status=diff fields=stations")
+    assert "another prepared session" in status(claimed)["error"], status(claimed)
+    assert status(claimed)["blocked"] == "0" and status(claimed)["compatible"] == "0"
+    assert status(claimed)["hello_received"] == "0"
+    probe_until(probe, port, hello(), lambda: status(claimed)["connected"] == "1")
+    assert status(claimed)["error"] == "" and status(claimed)["blocked"] == "0"
+finally:
+    claimed.mp_stop(); stray.close(); probe.close()
+probe = bind(); refused = dll("client", probe.getsockname()[1], "refused-client")
+try:
+    while True:
+        packet, address = probe.recvfrom(300000)
+        if packet.split(b" ")[1] == b"HELLO": break
+    probe.sendto(b"TF3MP/1 REFUSE", address)
+    wait(lambda: "another prepared session" in status(refused)["error"])
+    assert status(refused)["blocked"] == "0" and status(refused)["connected"] == "0"
+    probe.sendto(hello().replace(b"HELLO client", b"HELLO host"), address)
+    wait(lambda: status(refused)["connected"] == "1")
+    assert status(refused)["error"] == ""
+finally:
+    refused.mp_stop(); probe.close()
+print("PASS a HELLO without the session id neither claims the host nor blocks it; client is told why", flush=True)
+
+for key, reason in (("game", "game build differs"),
                     ("package", "package differs"), ("mods", "mods differ"), ("save", "source save differs")):
     port = free_port(); gated = dll("host", port, "different-" + key); probe = bind()
     try:
@@ -223,9 +254,10 @@ for key, reason in (("id", "session differs"), ("game", "game build differs"),
     finally:
         gated.mp_stop(); probe.close()
 
-for suffix, packet in (("old", b"TF3MP/1 HELLO client proto=2 session=old"),
-                       ("test-downgrade", b"TF3MP/1 HELLO client proto=2 test=fakehost session=old"),
-                       ("missing", b"TF3MP/1 HELLO client proto=3 session=first"),
+sid = b" sid=" + MANIFEST["id"].encode()
+for suffix, packet in (("old", b"TF3MP/1 HELLO client proto=2 session=old" + sid),
+                       ("test-downgrade", b"TF3MP/1 HELLO client proto=2 test=fakehost session=old" + sid),
+                       ("missing", b"TF3MP/1 HELLO client proto=3 session=first" + sid),
                        ("duplicate", hello() + b" ready=1")):
     port = free_port(); gated = dll("host", port, "bad-hello-" + suffix); probe = bind()
     try:

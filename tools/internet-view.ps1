@@ -79,7 +79,7 @@ function Assert-LauncherInternetMode([string]$Role, [int]$Port, [string]$Test) {
 function Get-LauncherInternetSummary {
     if(-not $script:internetTunnel) { return '' }
     $t=$script:internetTunnel
-    return "Internet: $($script:internetRole), Spielkanal=$($t.GameChannelConnected), $($t.UdpPackets) Pakete, $([Math]::Round($t.TcpBytes/1MB,1)) MB, $($t.Reconnects) Wiederverbindungen, $($t.Rejected) abgewiesen.`r`nSpielstände: direktes TCP ohne Verschlüsselung; Einladung wird geprüft. Klartext-Verbindungen=$($t.ClearConnections), TLS-Kompatibilität=$($t.TlsConnections).`r`n$(Get-InternetProtocolSummary)`r`nRouter: $script:internetRouterStatus`r`nLetzte Transportmeldung: $($t.LastError)`r`nProtokoll: $script:internetLogPath`r`n`r`n"
+    return "Internet: $($script:internetRole), Spielkanal=$($t.GameChannelConnected), $($t.UdpPackets) Pakete, $([Math]::Round($t.TcpBytes/1MB,1)) MB, $($t.Reconnects) Wiederverbindungen, $($t.Rejected) abgewiesen.`r`nSpielstände: TLS-verschlüsselt; Einladung wird geprüft. TLS-Verbindungen=$($t.TlsConnections).`r`n$(Get-InternetProtocolSummary)`r`nRouter: $script:internetRouterStatus`r`nLetzte Transportmeldung: $($t.LastError)`r`nProtokoll: $script:internetLogPath`r`n`r`n"
 }
 
 function Test-ReuseInternetHost([int]$PublicPort,[int]$LocalPort) {
@@ -132,7 +132,7 @@ function Test-LauncherInternetInvitation {
         throw ('Internetverbindung fehlgeschlagen: ' + $task.Exception.GetBaseException().Message + "`r`nGastgeber: Internetzugang im Launcher offen lassen, Windows-TCP-Regel zulassen und Routerfreigabe prüfen. IPv6 braucht auf beiden PCs Internet-IPv6. Bei IPv4 kann CGNAT eine Freigabe verhindern.")
     }
     Write-InternetLog 'probe_ok'
-    Write-LauncherLog "Internetverbindung zum Gastgeber bestätigt. Einladung und TLS-Zertifikat stimmen.`r`nDer Spielstand wird automatisch geholt, sobald der Gastgeber ihn bereitstellt; die Datei läuft unverschlüsselt über TCP. Eine Prüfung auf demselben PC beweist keine Erreichbarkeit von außen."
+    Write-LauncherLog "Internetverbindung zum Gastgeber bestätigt. Einladung und TLS-Zertifikat stimmen.`r`nDer Spielstand wird automatisch geholt, sobald der Gastgeber ihn bereitstellt; die Datei läuft TLS-verschlüsselt. Eine Prüfung auf demselben PC beweist keine Erreichbarkeit von außen."
 }
 
 function Start-LauncherInternetHost([bool]$UseIPv4 = $false) {
@@ -237,7 +237,7 @@ function Update-InternetDiagnostics {
     if($script:internetDiagnosticAt -and ([DateTime]::UtcNow-$script:internetDiagnosticAt).TotalSeconds -lt 2){return}
     $script:internetDiagnosticAt=[DateTime]::UtcNow
     $t=$script:internetTunnel
-    $values=@{ tcp_bytes=$t.TcpBytes; udp_packets=$t.UdpPackets; accepted=$t.Accepted; rejected=$t.Rejected; reconnects=$t.Reconnects; game_channel=$t.GameChannelConnected; clear_connections=$t.ClearConnections; tls_connections=$t.TlsConnections; public_port=$t.PublicPort; last_error=$t.LastError; invitation_id=$t.InvitationId }
+    $values=@{ tcp_bytes=$t.TcpBytes; udp_packets=$t.UdpPackets; accepted=$t.Accepted; rejected=$t.Rejected; reconnects=$t.Reconnects; game_channel=$t.GameChannelConnected; tls_connections=$t.TlsConnections; public_port=$t.PublicPort; last_error=$t.LastError; invitation_id=$t.InvitationId }
     $values.diagnostic_sent=$t.DiagnosticBytesSent; $values.diagnostic_received=$t.DiagnosticBytesReceived; $values.diagnostic_connected=$t.DiagnosticConnected; $values.diagnostic_error=$t.DiagnosticLastError
     if($script:internetLease) {
         $values.router_active=$script:internetLease.Active; $values.router_renewals=$script:internetLease.Renewals; $values.router_error=$script:internetLease.LastError

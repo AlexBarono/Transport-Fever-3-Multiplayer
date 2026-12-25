@@ -15,6 +15,7 @@
 #define PEER_TIMEOUT_MS 10000
 #define STATE_RESEND_MS 1000
 #define ORDER_WARN_MS 30000
+#define REFUSED_TEXT "partner has another prepared session or version; transfer the shared save again"
 struct entry { char token[TOKEN_MAX]; char kind[8]; char *text; int length, part, received, failed, diagnostic; unsigned long serial; };
 struct queue { struct entry items[QUEUE_SIZE]; int head, count, bytes; };
 struct state_slot { char key[NET_STATE_KEY_MAX]; char text[NET_STATE_MAX]; int changed; DWORD sent_at; unsigned long count; };
@@ -805,6 +806,21 @@ static void pump_order(SOCKET s, const struct sockaddr_in *peer, DWORD now) {
 static int same_address(const struct sockaddr_in *a, const struct sockaddr_in *b) {
     return a->sin_addr.s_addr == b->sin_addr.s_addr && a->sin_port == b->sin_port;
 }
+/* The prepared session id is the one value a stranger does not know. Only a HELLO carrying it may
+ * claim the host's peer address: checked before receive_hello, which can block the session for good. */
+static int hello_of_this_session(const char *rest) {
+    char word[96];
+    while (*rest) {
+        rest = take_word(rest, word, sizeof(word));
+        if (starts_with(word, "sid=")) return !lstrcmpiA(word + 4, prepared_id);
+    }
+    return 0;
+}
+/* Not latched: the right partner can still connect, and its HELLO clears the message. */
+static void note_refused(void) {
+    if (compatibility_failed || game_blocked || session_changed || !lstrcmpA(error_text, REFUSED_TEXT)) return;
+    lstrcpyA(error_text, REFUSED_TEXT); proxy_log("net: %s", error_text);
+}
 /* Required fields occur exactly once and are validated before any queued payload or state. */
 static int receive_hello(const char *rest) {
     char role[16], word[96], runtime[64], sid[66], game[66], package[66], mods[66], save[66];
@@ -864,6 +880,7 @@ static int receive_hello(const char *rest) {
         peer_epoch = epoch;
         proxy_log("net: peer in resync epoch %d, this game in %d", epoch, resync_epoch);
     }
+    if (!lstrcmpA(error_text, REFUSED_TEXT)) error_text[0] = 0;
     peer_protocol = remote_protocol; peer_compatible = 1;
     peer_ready = local_test || (ready && epoch == resync_epoch);
     return 1;
@@ -924,6 +941,17 @@ static DWORD WINAPI net_thread(LPVOID arg) {
                     peer.sin_addr.s_addr != from.sin_addr.s_addr) continue;
             }
             rest = take_word(packet + 8, kind, sizeof(kind));
+            if (is_host && !local_test && (!have_peer || !same_address(&peer, &from))) {
+                if (lstrcmpA(kind,"HELLO")) continue;
+                if (!hello_of_this_session(rest)) {
+                    /* The answer carries no session data, so a stranger learns nothing. */
+                    note_refused(); sendto(s, "TF3MP/1 REFUSE", 14, 0, (struct sockaddr *)&from, sizeof(from)); continue;
+                }
+            }
+            if (!is_host && !local_test && !lstrcmpA(kind,"REFUSE")) {
+                if (!peer_compatible) note_refused();
+                continue;
+            }
             if (!have_peer && lstrcmpA(kind,"HELLO") &&
                 (!local_test || (lstrcmpA(kind,"FRAG") && lstrcmpA(kind,"LINE")))) continue;
             if (is_host) { peer.sin_family=from.sin_family; peer.sin_port=from.sin_port; peer.sin_addr.s_addr=from.sin_addr.s_addr; have_peer=1; }
