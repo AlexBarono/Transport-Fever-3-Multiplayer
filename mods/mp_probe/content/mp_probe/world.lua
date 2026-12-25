@@ -203,6 +203,28 @@ function world.edge_nodes(env, id)
 	return nil
 end
 
+--- Segments connecting the nodes at two positions (same height), for build.check_segments.
+function world.count_segments(env, index, p0, p1)
+	local function near(p)
+		local out = {}
+		for _, n in ipairs(world.nodes_near(index, p, 0.5)) do
+			if math.abs((n.p.z or p.z) - p.z) <= 2 then out[n.id] = true end
+		end
+		return out
+	end
+	local from, to, seen, ids = near(p0), near(p1), {}, {}
+	for node in pairs(from) do
+		for _, edge in ipairs(world.node_segments(env, node)) do
+			local a, b = world.edge_nodes(env, edge)
+			if not seen[edge] and a and ((from[a] and to[b]) or (from[b] and to[a])) then
+				seen[edge], ids[#ids + 1] = true, edge
+			end
+		end
+	end
+	table.sort(ids)
+	return #ids, ids
+end
+
 --- Positions of the two end nodes of an edge entity, or nil.
 function world.edge_ends(env, id)
 	local a, b = world.edge_nodes(env, id)
