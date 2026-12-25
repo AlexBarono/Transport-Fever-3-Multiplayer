@@ -75,6 +75,9 @@ foreach($scale in @(1.0,1.5,2.0)){
             }
             Set-LauncherPage 'guide';Check-Exposed $guideText
             Check (-not $sessionPage.Visible -and $guidePage.Visible) 'Guide tab reveals session controls'
+            Set-LauncherPage 'options'
+            foreach($control in @($navOptions,$autoStartBox,$minimizeBox,$soundBox,$desyncBox,$trimBox,$updateOnStartBox,$sizeBox,$rememberBox,$maximizedBox,$confirmCloseBox,$cleanLogsBox)){Check-Exposed $control}
+            Check (-not $sessionPage.Visible -and $optionsPage.Visible) 'Settings tab reveals session controls'
             Set-LauncherPage 'friends'
             foreach($control in @($friendName,$friendAddress,$friendSave,$friendNew,$friendList,$friendEdit,$friendRemove)){Check-Exposed $control}
             Check (-not $friendList.Bounds.IntersectsWith($friendEdit.Bounds)) 'Friend list overlaps its actions'

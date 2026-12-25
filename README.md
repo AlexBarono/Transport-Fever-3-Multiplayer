@@ -2,12 +2,12 @@
 
 Zwei Spieler führen auf zwei Windows-PCs **eine gemeinsame Firma**. Der Gastgeber teilt einen Spielstand. Beide PCs simulieren die Karte lokal und tauschen Spielaktionen aus. Die Mod ist experimentell. Die Spielwelten können voneinander abweichen.
 
-Aktueller Stand: **Probe v74 / DLL v17** · **Version 0.73.0** · [Windows-Paket auf GitHub](https://github.com/AlexBarono/Transport-Fever-3-Multiplayer/releases/tag/v74)
+Aktueller Stand: **Probe v75 / DLL v18** · **Version 0.74.0** · [Windows-Paket auf GitHub](https://github.com/AlexBarono/Transport-Fever-3-Multiplayer/releases/tag/v75)
 
 | Ich möchte … | Hier anfangen |
 | --- | --- |
-| Zum ersten Mal spielen | Auf beiden PCs dieselbe Release-ZIP entpacken und `Start.bat` öffnen. Dann [über Internet](#ohne-vpn-starten-v74) oder [über VPN/LAN](#starten-über-euer-gemeinsames-vpn) verbinden. |
-| Die Mod aktualisieren | Spiel und Sitzung beenden. Im Launcher **Auf Updates prüfen** und **v74 installieren** wählen. |
+| Zum ersten Mal spielen | Auf beiden PCs dieselbe Release-ZIP entpacken und `Start.bat` öffnen. Dann [über Internet](#ohne-vpn-starten-v75) oder [über VPN/LAN](#starten-über-euer-gemeinsames-vpn) verbinden. |
+| Die Mod aktualisieren | Spiel und Sitzung beenden. Im Launcher **Auf Updates prüfen** und **v75 installieren** wählen. |
 | Am Code mitarbeiten | [Projektplan mit Architektur, Quelldateien und Tests](docs/plan.md) · [Entwicklungsumgebung](#entwickeln-und-prüfen) |
 | Einen Fehler untersuchen | [Offene Aufgaben und Testfälle](docs/roadmap.md) · [Dokumentationsindex](docs/README.md) |
 
@@ -31,9 +31,24 @@ Spielstände und Lobby-Befehle laufen im Internetmodus per TLS. Fremde UDP-Paket
 
 [Alle Änderungen](docs/v74-release.md)
 
+## Neu in v75 (0.74.0)
+
+Ein Tab **Einstellungen**, wahlweise automatischer Spielstart und Desync-Schutz, und ein Geld-Protokoll zur Fehlersuche.
+
+**Von v74 wechseln** – Auf beiden PCs das Spiel und die Sitzung beenden, im Launcher **Auf Updates prüfen** und **v75 installieren** wählen. Danach den Spielstand erneut teilen.
+
+[Alle Änderungen](docs/v75-release.md)
+
+## Autostart und Desync-Schutz (ab v75)
+
+Die Schalter stehen im Tab **Einstellungen**. Dort gibt es außerdem: Launcher beim Spielstart minimieren, Ton bei Ereignissen, Fenstergröße und -position, Nachfrage vor dem Beenden von TF3, alte Protokolle und Desync-Stände aufräumen, Updatesuche beim Start und Fehlerberichte. Diese beiden sind anfangs aus:
+
+- **Spiel automatisch starten:** Beim Gastgeber starten beide Spiele, sobald der Mitspieler den Spielstand hat.
+- **Desync-Schutz:** Bei einer abgelehnten Aktion, abweichenden Krediten oder stehendem Zeitplan speichern beide Spiele, der Launcher legt eine Kopie `TF3MP-Desync-<Zeit>` an und beendet TF3. Andere Weltabweichungen laufen weiter. Ohne fertigen Spielstand bleibt TF3 offen.
+
 ## Fehlerberichte (ab v74)
 
-Mit deiner Zustimmung sendet der Launcher nach einer Mehrspieler-Runde gekürzte Spiel-, Bridge-, Launcher- und Verbindungsprotokolle an ein privates Repository der Entwickler. Windows-Name, PC-Name, IP-Adressen, Steam-ID, E-Mail-Adressen und Einladungen werden vorher entfernt; Spielstandnamen und eingegebener Text können enthalten bleiben. Abschalten: **Sitzung & Protokoll → Fehlerberichte senden**. [Technik und Einrichtung](server/log-intake/README.md).
+Mit deiner Zustimmung sendet der Launcher nach einer Mehrspieler-Runde gekürzte Spiel-, Bridge-, Launcher- und Verbindungsprotokolle an ein privates Repository der Entwickler. Windows-Name, PC-Name, IP-Adressen, Steam-ID, E-Mail-Adressen und Einladungen werden vorher entfernt; Spielstandnamen und eingegebener Text können enthalten bleiben. Abschalten: **Einstellungen → Fehlerberichte senden**. [Technik und Einrichtung](server/log-intake/README.md).
 
 ## Neu in v73 (0.72.1)
 
@@ -117,9 +132,9 @@ Nach einem Steam-Update das Spiel schließen und mit dem Launcher eine frische g
 
 [Ältere Änderungen bis v61](docs/versionsverlauf.md) · [v62 und weitere Testberichte](docs/README.md)
 
-## Ohne VPN starten (v74)
+## Ohne VPN starten (v75)
 
-1. Beide verwenden dasselbe v74-Windows-Paket und öffnen `Start.bat`.
+1. Beide verwenden dasselbe v75-Windows-Paket und öffnen `Start.bat`.
 2. Gastgeber: **Internet ohne VPN** öffnen. Beim ersten Start ist eine temporäre öffentliche IPv6 vorausgewählt, sofern verfügbar. Später wird die letzte noch verfügbare Adresse mit ihrem Internetport wiederhergestellt; die Verbindung öffnet automatisch. Bei Bedarf eine andere Adresse auswählen. Der öffentliche Internetport ist standardmäßig **TCP 47801**.
 3. Der Launcher prüft die Windows-Regel und fordert die Routerfreigabe an. Falls Windows Administratorrechte verlangt, bestätigen. **Einladung kopieren** und nur dem Mitspieler geben. Bei gleicher öffentlicher Adresse und gleichem Port gilt sie auch nach Neustarts weiter. Routerfehler stehen im Protokoll. Bei IPv6 müssen beide Anschlüsse IPv6 unterstützen; bei IPv4 kann CGNAT/DS-Lite eine direkte Freigabe verhindern.
 4. Mitspieler: **Beitreten**, die vollständige Einladung einfügen. Der Launcher verbindet sich automatisch. **Löschen** leert das Feld und beendet eine noch wartende Verbindung.
@@ -130,7 +145,7 @@ Der Internetweg benötigt keinen Vermittlungsserver. Er ersetzt jedoch keine feh
 
 ## Starten über euer gemeinsames VPN
 
-1. Dasselbe v74-Windows-Paket auf beiden PCs öffnen und das VPN verbinden.
+1. Dasselbe v75-Windows-Paket auf beiden PCs öffnen und das VPN verbinden.
 2. Gastgeber: **VPN / LAN**, passende Adresse auswählen, **Adresse kopieren**. Der Wartekanal öffnet automatisch. Für VPN/LAN gilt weiter **TCP + UDP 47800**; eine Routerfreigabe ist dafür nicht nötig.
 3. Mitspieler: **Beitreten**, Adresse einfügen (z. B. `100.80.12.4:47800`). Sobald verbunden, wählt und teilt der Gastgeber den Spielstand direkt im Hauptfenster. Beide brauchen dieselbe Paketversion und passende zusätzliche Mods.
 4. Der Gastgeber klickt den grünen Knopf **Spiel für beide starten**. Beide Spiele laden den geteilten Stand automatisch. Sobald beide Karten bereit sind, gemeinsam fortsetzen und bauen.
@@ -150,7 +165,7 @@ Nach einem frischen Git-Checkout zuerst die native DLL wie unter **Entwickeln un
 powershell -NoProfile -File tools/package.ps1
 ```
 
-Ausgabe: `release/TF3-Multiplayer-v74-Windows.zip` sowie die zugehörige `.update.json` mit Version, Größe und Prüfsumme. Die ZIP enthält außerdem eine vollständige Dateiliste mit Prüfsummen. Ein vorhandenes Paket lässt sich mit `-Force` ersetzen. Der Paketbau prüft Versionen, Moddateien und die mitgelieferte DLL; er verändert keine Spielinstallation. Die ZIP-Dateien werden lokal erzeugt und sind nicht im Git-Repository enthalten.
+Ausgabe: `release/TF3-Multiplayer-v75-Windows.zip` sowie die zugehörige `.update.json` mit Version, Größe und Prüfsumme. Die ZIP enthält außerdem eine vollständige Dateiliste mit Prüfsummen. Ein vorhandenes Paket lässt sich mit `-Force` ersetzen. Der Paketbau prüft Versionen, Moddateien und die mitgelieferte DLL; er verändert keine Spielinstallation. Die ZIP-Dateien werden lokal erzeugt und sind nicht im Git-Repository enthalten.
 
 ## Tests auf einem PC
 

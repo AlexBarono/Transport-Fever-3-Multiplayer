@@ -47,6 +47,7 @@ jobs:
           ./tests/run_friends_ui.ps1
           ./tests/run_launcher_view.ps1
           ./tests/run_log_report.ps1
+          ./tests/run_desync_guard.ps1
           node server/log-intake/worker.test.mjs
           if($LASTEXITCODE -ne 0){throw 'Log intake tests failed.'}
       - name: Build bridge

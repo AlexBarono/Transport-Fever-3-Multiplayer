@@ -8,7 +8,7 @@ function Get-LauncherCopyState([bool]$Internet,[bool]$Invite,[bool]$Locked,[bool
     return @{Text='Verbindung wird vorbereitet …';Busy=$true;Enabled=$false;Reason='Der Launcher richtet die Verbindung ein. Danach lässt sich die Einladung kopieren.'}
 }
 
-function Set-LauncherPage([ValidateSet('session','friends','guide')][string]$Page) {
+function Set-LauncherPage([ValidateSet('session','friends','guide','options')][string]$Page) {
     $script:launcherPage=$Page
     Update-Fields
 }
@@ -18,10 +18,11 @@ function Update-LauncherPageVisibility {
     $sessionPage.Visible=$script:launcherPage -eq 'session'
     $friendsPage.Visible=$script:launcherPage -eq 'friends'
     $guidePage.Visible=$script:launcherPage -eq 'guide'
+    $optionsPage.Visible=$script:launcherPage -eq 'options'
     $form.AcceptButton=if($friendsPage.Visible){$friendSave}elseif($sessionPage.Visible){$primary}else{$null}
     foreach($pair in @(@($navHost,($hostRadio.Checked -and $sessionPage.Visible)),@($navJoin,($clientRadio.Checked -and $sessionPage.Visible)),
         @($navTest,(($loopRadio.Checked -or $spotRadio.Checked -or $fakeRadio.Checked) -and $sessionPage.Visible)),
-        @($navFriends,$friendsPage.Visible),@($navGuide,$guidePage.Visible))){
+        @($navFriends,$friendsPage.Visible),@($navGuide,$guidePage.Visible),@($navOptions,$optionsPage.Visible))){
         $pair[0].BackColor=if($pair[1]){[Drawing.ColorTranslator]::FromHtml('#234052')}else{$Sidebar}
         $pair[0].ForeColor=if($pair[1]){$Accent}else{$TextColor}
     }
@@ -84,6 +85,7 @@ function Register-LauncherPageEvents {
     })
     $navFriends.Add_Click({Set-LauncherPage 'friends'})
     $navGuide.Add_Click({Set-LauncherPage 'guide'})
+    $navOptions.Add_Click({Set-LauncherPage 'options'})
     $friendAdd.Add_Click({
         $script:friendsEditingId='';$friendSave.Text='Freund speichern';$friendName.Clear();$friendAddress.Text=$ipBox.Text
         Set-LauncherPage 'friends';[void]$friendName.Focus()

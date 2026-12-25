@@ -70,6 +70,22 @@ function Get-LogReportSession([string]$GameDir) {
     return @{ Role = $role; Id = $id; Session = $hash.Substring(0, 16) }
 }
 
+# Alle Zeilen rund ums Geld, hoechstens die letzten $Max Zeichen.
+function Get-LogReportMoneyLines([string]$Path, [int]$Max = 600000) {
+    $lines = New-Object Collections.Generic.List[string]
+    $stream = [IO.File]::Open($Path, 'Open', 'Read', [IO.FileShare]'ReadWrite, Delete')
+    try {
+        $reader = New-Object IO.StreamReader($stream)
+        while ($null -ne ($line = $reader.ReadLine())) {
+            if ($line -match 'money|loan|balance=|subvention') { $lines.Add($line) }
+        }
+    } finally { $stream.Dispose() }
+    if (-not $lines.Count) { return '' }
+    $text = $lines -join "`n"
+    if ($text.Length -gt $Max) { $text = $text.Substring($text.Length - $Max) }
+    return "=== Geld-Zeilen der Sitzung ===`n$text`n=== Ende Geld-Zeilen ===`n"
+}
+
 # Legt den Bericht als Datei ab; gesendet wird danach und bei Fehlschlag beim naechsten Start erneut.
 function Save-LogReport([string]$GameDir, [string]$SteamRoot, $Session, [datetime]$Since, [string]$LauncherVersion) {
     $sources = Get-InternetProtocolSources $GameDir $SteamRoot $Since
@@ -79,7 +95,12 @@ function Save-LogReport([string]$GameDir, [string]$SteamRoot, $Session, [datetim
         $path = [string]$sources[$kind]
         if (-not $path -or -not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
         if ((Get-Item -LiteralPath $path).LastWriteTimeUtc -lt $Since) { continue }
-        try { $files["$kind.log"] = ConvertTo-RedactedLog (Read-LogReportTail $path) $secrets } catch {}
+        try {
+            $text = Read-LogReportTail $path
+            # Die Geld-Zeilen der ganzen Sitzung kommen mit, auch wenn sie aus dem Protokollende herausgefallen sind.
+            if ($kind -eq 'stdout') { $text = (Get-LogReportMoneyLines $path) + $text }
+            $files["$kind.log"] = ConvertTo-RedactedLog $text $secrets
+        } catch {}
     }
     if (-not $files.Count) { return $null }
     $errors = [bool](@($files.Values) -match 'action issue|session blocked|net result \S+ FAIL|net skipped|rejected')

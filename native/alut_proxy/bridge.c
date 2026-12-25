@@ -278,7 +278,8 @@ static void resync_loaded(void)
 
 /* v13: requests of the launcher next to the DLL. alut_proxy.save asks the host's game to save the
  * resync save (TF3MP_SAVE=<n>); alut_proxy.reload ("name=<save>") asks the game to load that save
- * while it runs (TF3MP_RELOAD=<epoch> <save>). Each file is taken once and deleted. */
+ * while it runs (TF3MP_RELOAD=<epoch> <save>). alut_proxy.desync asks either game to save before the
+ * launcher closes it (TF3MP_DESYNC=<n>). Each file is taken once and deleted. */
 static int take_request(const char *file, char *text, int size)
 {
 	char path[MAX_PATH]; HANDLE h; DWORD got = 0;
@@ -294,13 +295,18 @@ static int take_request(const char *file, char *text, int size)
 
 static void poll_requests(void)
 {
-	static unsigned long saves, polls;
+	static unsigned long saves, desyncs, polls;
 	char text[400], value[320], number[16];
 	const char *p;
 	int n, epoch;
 
 	/* About once a second. */
 	if (++polls % 10) return;
+	if (take_request("alut_proxy.desync", text, sizeof(text))) {
+		wsprintfA(number, "%lu", ++desyncs);
+		set_state_env("", "DESYNC", number);
+		proxy_log("bridge: launcher asks this game to save after a desync (%s)", number);
+	}
 	if (take_request("alut_proxy.save", text, sizeof(text))) {
 		wsprintfA(number, "%lu", ++saves);
 		set_state_env("", "SAVE", number);
