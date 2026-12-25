@@ -347,18 +347,38 @@ test("a lower native capacity settles an already pending 4x request", function()
 	assert(out.command==nil and not mem.pending and not mem.broken and mem.speed==4 and mem.ver==1)
 end)
 
-test("ordered sessions keep the same speed even when their simulation times differ", function()
+test("ordered sessions: the game ahead waits, the shared speed stays as chosen", function()
+	for _, ahead in ipairs({ "host", "client" }) do
+		local behind = ahead == "host" and "client" or "host"
+		local p = speed_pair(); p.ordered = true; p.both(2)
+		p.host.speed = 2; p.both(3)
+		-- The game behind reports its clock first, as its heartbeat does while both run.
+		p[ahead].gt, p[behind].gt = 100000 + sync.LEAD_WAIT_MS - 100, 100000
+		p.now = p.now + 2.1; p.step(behind); p.step(ahead)
+		assert(p[ahead].speed == 2, "a small lead is left alone")
+		p[ahead].gt = 100000 + 40000
+		p.both(3, 2.1)
+		assert(p[ahead].speed == 0 and p[behind].speed == 2, p[ahead].speed .. "/" .. p[behind].speed)
+		assert(p[ahead].state.wait == 1 and p[behind].state.wait == nil)
+		assert(p[ahead].mem.speed == 2 and p[behind].mem.speed == 2 and p.host.mem.ver == 1 and p.client.mem.ver == 1,
+			"waiting is not a new speed choice")
+		p[behind].gt = 100000 + 40000 - sync.LEAD_RESUME_MS - 500; p.both(2, 2.1)
+		assert(p[ahead].speed == 0, "waits until the other game is close")
+		p[behind].gt = 100000 + 40000 - 100; p.both(3, 2.1)
+		assert(p[ahead].speed == 2 and p[behind].speed == 2 and not p[ahead].mem.catchup and not p[ahead].state.wait)
+		assert(p.host.mem.ver == 1 and p.client.mem.ver == 1)
+	end
+end)
+
+test("ordered sessions: waiting ends for a pause, silence or a different savegame", function()
 	local p = speed_pair(); p.ordered = true; p.both(2)
-	p.host.speed = 2; p.both(2)
-	-- The real v61 run had shared speed2, host run2 and client run4 once
-	-- the client fell 30 seconds behind. Building is allowed despite drift.
-	p.host.gt, p.client.gt = 120000, 0
-	p.both(10, 2.1)
-	assert(p.host.speed == 2 and p.client.speed == 2)
-	assert(not p.host.mem.catchup and not p.client.mem.catchup)
-	assert(p.host.mem.speed == 2 and p.client.mem.speed == 2 and p.host.mem.ver == 1 and p.client.mem.ver == 1)
-	p.client.gt = 240000; p.both(10, 2.1)
-	assert(p.host.speed == 2 and p.client.speed == 2, "time drift must not override the common speed")
+	p.host.gt, p.client.gt = 100000, 0; p.both(3, 2.1)
+	assert(p.host.speed == 0 and p.host.mem.catchup == "wait")
+	for _ = 1, 30 do p.now = p.now + 0.3; p.step("host") end
+	assert(p.host.speed == 1 and not p.host.mem.catchup, "the other game is silent")
+	local q = speed_pair(); q.ordered = true; q.both(2)
+	q.host.gt = sync.FAR_MS + 600000; q.both(3, 2.1)
+	assert(q.host.speed == 1 and q.client.speed == 1)
 end)
 
 test("ordered sessions send the full choice despite a slower PC's capacity estimate", function()
@@ -1231,7 +1251,7 @@ test("delayed barrier release never publishes the automatic pause as a user spee
 	end
 end)
 
-test("an ordered session with world and time differences never pauses just to catch up", function()
+test("an ordered session waits for the other game's clock and runs on afterwards", function()
 	local host, client = pair(); host.gt = 200000
 	for _, g in ipairs({ host, client }) do
 		g.vars.TF3MP_ORDERING = "1"
@@ -1239,15 +1259,16 @@ test("an ordered session with world and time differences never pauses just to ca
 		g.vars.TF3MP_OWN_CLOCK = "at=0 phase=idle hold=0"
 	end
 	for _ = 1, 20 do host.gui(); client.gui() end
+	assert(host.speed == 0 and client.speed == 1, table.concat(host.logs, "\n"))
+	assert(sync.decode(host.vars.TF3MP_OWN_GUI).speed == 1)
+	client.gt = 200000
+	for _ = 1, 30 do host.gui(); client.gui() end
 	assert(host.speed == 1 and client.speed == 1, table.concat(host.logs, "\n"))
-	host.speed = 4
-	for _ = 1, 20 do host.gui(); client.gui() end
-	assert(host.speed == 4 and client.speed == 4 and sync.decode(host.vars.TF3MP_OWN_GUI).speed == 4)
 end)
 
-test("both ordered GUI scripts share every speed despite a large simulation gap", function()
+test("both ordered GUI scripts share every speed with a slower PC", function()
 	for _, setter in ipairs({ "host", "client" }) do
-		local h, c = pair(); h.gt, c.gt = 120000, 0
+		local h, c = pair(); h.gt, c.gt = 0, 0
 		h.vars.TF3MP_ORDERING, c.vars.TF3MP_ORDERING = "1", "1"
 		for _ = 1, 4 do h.gui(); c.gui() end
 		for _, speed in ipairs({ 2, 4, 1, 0, 4 }) do
@@ -1261,7 +1282,7 @@ end)
 
 test("ordered menu and action holds preserve the full request and its version", function()
 	for _, opener in ipairs({ "host", "client" }) do
-		local h, c = pair(); h.gt, c.gt, c.max_speed = 120000, 0, 3
+		local h, c = pair(); h.gt, c.gt, c.max_speed = 0, 0, 3
 		h.vars.TF3MP_ORDERING, c.vars.TF3MP_ORDERING = "1", "1"
 		for _ = 1, 4 do h.gui(); c.gui() end
 		h.speed = 4

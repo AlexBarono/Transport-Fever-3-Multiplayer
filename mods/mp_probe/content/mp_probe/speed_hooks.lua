@@ -7,10 +7,12 @@ local hooks = {}
 -- user request, including while an older engine command is pending. Simulation
 -- and game-script GUI states continue to read the real component unchanged.
 function hooks.display_speed(actual, text)
-	if type(text) ~= "string" or actual == 0 then return actual end
+	if type(text) ~= "string" then return actual end
 	local fields = {}
 	for key, value in text:gmatch("(%w+)=(%S+)") do fields[key] = tonumber(value) or value end
 	local requested = fields.speed
+	-- Paused only while waiting for the other game: the players' choice stays shown.
+	if actual == 0 and fields.wait ~= 1 then return actual end
 	if fields.src ~= "gui" or type(requested) ~= "number" or requested < 0 or requested > 4
 		or requested ~= math.floor(requested) then return actual end
 	return requested == 3 and 4 or requested

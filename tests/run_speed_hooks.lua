@@ -74,6 +74,8 @@ test("shared 4x stays selected when capacity changes to 3x or 2x", function()
 		assert(hooks.display_speed(actual,"src=gui speed=4 tg="..actual)==4)
 	end
 	assert(hooks.display_speed(0,"src=gui speed=4 tg=0")==0)
+	assert(hooks.display_speed(0,"src=gui speed=4 tg=0 wait=1")==4,"waiting for the other game is not shown as a pause")
+	assert(hooks.display_speed(0,"src=gui speed=0 tg=0")==0)
 	assert(hooks.display_speed(1,"src=gui speed=4 tg=3")==4,"selection follows the shared request while native readback lags")
 	assert(hooks.display_speed(2,"src=sim speed=4 tg=2")==2)
 	assert(hooks.display_speed(3,"src=gui speed=3 tg=3")==4)

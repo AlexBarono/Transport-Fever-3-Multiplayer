@@ -40,6 +40,10 @@ sync.CATCHUP_START_MS = 30000
 sync.CATCHUP_STOP_MS = 5000
 sync.HOLD_MS = 120000
 sync.FAR_MS = 2 * 3600 * 1000
+--- Ordered two-PC sessions: the game that is ahead by more than LEAD_WAIT_MS of game time waits
+-- until the other one is within LEAD_RESUME_MS. The shared speed stays as the players chose it.
+sync.LEAD_WAIT_MS = 5000
+sync.LEAD_RESUME_MS = 1000
 --- Real seconds: own state sent again at least this often, the other game's state counted as
 -- current for this long after its heartbeat last changed, and a speed command given this long to
 -- arrive before it is sent again (APPLY_TRIES times).
@@ -126,10 +130,25 @@ end
 function sync.catchup(mem, input, fresh, log)
 	local base = mem.speed
 	local mode
-	-- Ordered two-PC sessions deliberately allow simulation drift. Changing one
-	-- game's visible speed to catch it up made a correctly transmitted user
-	-- choice look broken; common action barriers already coordinate construction.
-	if not input.ordered and base > 0 and fresh and mem.peer_t and input.own_t then
+	if input.ordered then
+		-- Never change the speed to catch up (the player's choice would look broken), but keep
+		-- both clocks together: without this a slower PC fell 40 s behind and loans, purchases
+		-- and money checks no longer happened at the same game time. Only the GUI can wait: the
+		-- simulation stops at speed 0 and could not start itself again.
+		if input.src == "gui" and base > 0 and fresh and mem.peer_t and input.own_t then
+			local lead = input.own_t - mem.peer_t - (input.now - mem.peer_seen) * 1000 * (mem.peer_run or 0)
+			if lead <= sync.FAR_MS and lead > (mem.catchup == "wait" and sync.LEAD_RESUME_MS or sync.LEAD_WAIT_MS) then
+				mode = "wait"
+				if mem.catchup ~= "wait" then
+					log(string.format("warte auf Mitspieler: dieses Spiel ist %.0f s Spielzeit voraus", lead / 1000))
+				end
+			end
+		end
+		if mem.catchup == "wait" and mode == nil then log("warte nicht mehr auf den Mitspieler") end
+		mem.catchup = mode
+		return mode == "wait" and 0 or base
+	end
+	if base > 0 and fresh and mem.peer_t and input.own_t then
 		local peer_now = mem.peer_t + (input.now - mem.peer_seen) * 1000 * (mem.peer_run or 0)
 		-- Positive: this game is behind.
 		local gap = peer_now - input.own_t
@@ -391,6 +410,8 @@ function sync.speed_step(mem, input)
 	mem.run, mem.limit, mem.requested = own, limit, requested
 	local state = { speed = mem.speed, ver = mem.ver, by = mem.by, run = own, tg = mem.target, max = local_limit, src = input.src,
 		rq = requested, lm = limit, ui = mem.intent_seq or 0 }
+	-- The speed buttons keep showing the chosen speed while this game waits (speed_hooks.lua).
+	if mem.catchup == "wait" then state.wait = 1 end
 	if mem.pending ~= nil then
 		state.sp, state.sf, state.sa, state.sn = mem.pending, mem.pending_from, mem.pending_at, mem.tries
 	end

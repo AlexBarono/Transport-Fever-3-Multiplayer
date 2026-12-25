@@ -6,8 +6,8 @@ $Card=[Drawing.ColorTranslator]::FromHtml('#1D2836');$TextColor=[Drawing.ColorTr
 $Muted=[Drawing.ColorTranslator]::FromHtml('#AFBDCF');$Accent=[Drawing.ColorTranslator]::FromHtml('#60CDFF')
 $script:launcherPage='session';$script:layoutBusy=$false
 $form=New-Object Windows.Forms.Form
-$componentVersions='Probe v77 / Bridge v18'
-$releaseVersion='0.76.0'
+$componentVersions='Probe v78 / Bridge v18'
+$releaseVersion='0.77.0'
 $displayVersion="v$(Get-LauncherPackageVersion $Root) ($releaseVersion)"
 $form.Text="Transport Fever 3 | Multiplayer $displayVersion"
 $area=Get-LauncherWorkingArea
@@ -164,7 +164,7 @@ $out.Multiline=$true;$out.ReadOnly=$true;$out.ScrollBars='Vertical';$out.BorderS
 $out.BackColor=$Card;$out.ForeColor=$Muted;$out.Font=New-Object Drawing.Font('Consolas',9);$sessionBody.Controls.Add($out)
 
 $optionsPage=New-Panel $workspace 0 0 880 850 $Background;$optionsPage.Dock='Fill';$optionsPage.AutoScroll=$true;$optionsPage.Visible=$false
-$optionsBody=New-Panel $optionsPage 0 0 880 1140 $Background
+$optionsBody=New-Panel $optionsPage 0 0 880 1270 $Background
 New-Label $optionsBody 'Einstellungen' 0 0 680 44 25|Out-Null
 New-Label $optionsBody 'Gilt für diesen PC und wird sofort gespeichert.' 2 54 680 28 11 $Muted|Out-Null
 $options=Get-LauncherOptions
@@ -183,6 +183,15 @@ New-OptionHeading 'SITZUNG'
 $soundBox=New-Option 'Ton bei Ereignissen' 'Wenn der Mitspieler bereit ist, das Spiel startet oder ein Desync erkannt wird.' $options.Sound
 $desyncBox=New-Option 'Desync-Schutz' 'Bei schwerem Fehler speichern beide PCs und beenden TF3, auch wenn nur einer das einschaltet.' $options.DesyncGuard
 $trimBox=New-Option 'Alte Desync-Stände aufräumen' 'Nur die letzten 5 Kopien TF3MP-Desync-... bleiben liegen.' $options.TrimDesyncSaves
+$overwriteBox=New-Option 'Über den aktuellen Spielstand speichern' 'Bei Desync oder Absturz. Der alte Stand bleibt als TF3MP-Vorher-... erhalten.' $options.SaveOverCurrent
+New-Label $optionsBody 'Mitspieler abgestürzt' 2 ($script:optionY+3) 190 24 11|Out-Null
+$peerLostValues=@('Off','Notify','Exit')
+$peerLostBox=New-Object Windows.Forms.ComboBox;$peerLostBox.DropDownStyle='DropDownList';$peerLostBox.SetBounds(200,$script:optionY,300,30)
+$peerLostBox.BackColor=$Card;$peerLostBox.ForeColor=$TextColor;$peerLostBox.FlatStyle='Flat';$optionsBody.Controls.Add($peerLostBox)
+[void]$peerLostBox.Items.AddRange(@('Nichts tun','Benachrichtigen','Speichern und TF3 beenden'))
+$peerLostBox.SelectedIndex=[Math]::Max(0,[Array]::IndexOf($peerLostValues,$options.PeerLost))
+$peerLostHint=New-Label $optionsBody 'Gilt, wenn er 20 Sekunden weg ist, auch wenn er sein Spiel selbst beendet.' 22 ($script:optionY+34) 656 22 9 $Muted;Stretch-Row $peerLostHint
+$script:optionY+=66
 New-OptionHeading 'FENSTER'
 New-Label $optionsBody 'Fenstergröße' 2 ($script:optionY+3) 150 24 11|Out-Null
 $sizeValues=@('Auto','Kompakt','Standard','Gross')
@@ -205,11 +214,13 @@ $reportConsent.Add_Click({Set-LogReportConsent $reportConsent.Checked})
 function Save-LauncherOptionBoxes {
     Set-LauncherOptions @{AutoStart=$autoStartBox.Checked;Minimize=$minimizeBox.Checked;Sound=$soundBox.Checked;DesyncGuard=$desyncBox.Checked
         TrimDesyncSaves=$trimBox.Checked;CheckUpdates=$updateOnStartBox.Checked;RememberWindow=$rememberBox.Checked;StartMaximized=$maximizedBox.Checked
-        ConfirmClose=$confirmCloseBox.Checked;CleanLogs=$cleanLogsBox.Checked;WindowSize=$sizeValues[$sizeBox.SelectedIndex]}
+        ConfirmClose=$confirmCloseBox.Checked;CleanLogs=$cleanLogsBox.Checked;WindowSize=$sizeValues[$sizeBox.SelectedIndex]
+        SaveOverCurrent=$overwriteBox.Checked;PeerLost=$peerLostValues[$peerLostBox.SelectedIndex]}
 }
-foreach($box in @($autoStartBox,$minimizeBox,$soundBox,$desyncBox,$trimBox,$updateOnStartBox,$rememberBox,$maximizedBox,$confirmCloseBox,$cleanLogsBox)){
+foreach($box in @($autoStartBox,$minimizeBox,$soundBox,$desyncBox,$trimBox,$overwriteBox,$updateOnStartBox,$rememberBox,$maximizedBox,$confirmCloseBox,$cleanLogsBox)){
     $box.Add_Click({Save-LauncherOptionBoxes})
 }
+$peerLostBox.Add_SelectionChangeCommitted({Save-LauncherOptionBoxes})
 $sizeBox.Add_SelectionChangeCommitted({
     Save-LauncherOptionBoxes
     if($sizeBox.SelectedIndex -gt 0){
@@ -303,7 +314,7 @@ function Update-LauncherActionRows {
 function Resize-LauncherPages {
     if($script:layoutBusy -or $form.IsDisposed){return};$script:layoutBusy=$true
     $scale=[Math]::Max([double]1,[double]($hostPage.Top/128.0))
-    try{foreach($pair in @(@($sessionPage,$sessionBody,1004),@($optionsPage,$optionsBody,1140),@($friendsPage,$friendsBody,860))){
+    try{foreach($pair in @(@($sessionPage,$sessionBody,1004),@($optionsPage,$optionsBody,1270),@($friendsPage,$friendsBody,860))){
         $pair[1].Width=[Math]::Max([int](680*$scale),$pair[0].ClientSize.Width)
         $pair[1].Height=[Math]::Max([int]($pair[2]*$scale),$pair[0].ClientSize.Height)
     };Update-LauncherActionRows}finally{$script:layoutBusy=$false}

@@ -909,6 +909,69 @@ $copyAddress.Add_Click({
 $script:liveMemory = New-LiveResyncMemory
 $script:liveBusy = $false
 $script:desyncMemory = New-DesyncMemory
+$script:peerLostMemory = New-PeerLostMemory
+
+# Der Spielstand dieser Sitzung, für "Über den aktuellen Spielstand speichern".
+function Get-CurrentSessionSave([string]$saveDir) {
+	$prepared = Read-PreparedSession -Path (Join-Path $gameBox.Text.Trim() 'alut_session.json')
+	if (-not $prepared) { throw 'Der aktuelle Spielstand ist nicht bekannt.' }
+	return (Assert-LauncherSavePath $prepared.SavePath $saveDir)
+}
+
+# Speichert, beendet TF3 und schreibt den Stand auf Wunsch über den aktuellen. Gibt den Hinweistext zurück.
+function Save-AndCloseGame([string]$label, [string]$prefix, $tick) {
+	$saveDir = Get-SaveFolder $steam
+	if (-not $saveDir) { throw 'Kein Spielstandordner gefunden.' }
+	$copy = Invoke-DesyncExit $gameBox.Text.Trim() $saveDir $tick -CopyPrefix $prefix
+	if ($trimBox.Checked) {
+		$removed = Remove-OldDesyncSaves $saveDir -Prefix $prefix
+		if ($removed) { Write-LauncherLog "${label}: $removed ältere Stände gelöscht" }
+	}
+	$name = [IO.Path]::GetFileNameWithoutExtension($copy)
+	$text = "Dein Stand ist als '$name' gespeichert"
+	if ($overwriteBox.Checked) {
+		try {
+			$target = Get-CurrentSessionSave $saveDir
+			$backup = Copy-OverCurrentSave $copy $target
+			$text += " und steht auch in '$([IO.Path]::GetFileNameWithoutExtension($target))' (vorheriger Stand: '$backup')"
+		} catch {
+			Write-LauncherLog "${label}: Überschreiben nicht möglich: $($_.Exception.Message)"
+			$text += " (der aktuelle Spielstand wurde nicht überschrieben)"
+		}
+	}
+	Write-LauncherLog "${label}: $text. TF3 wurde beendet."
+	return "$text und TF3 wurde beendet."
+}
+
+# Ein Hinweis, der auch vor dem Spiel erscheint.
+function Show-SessionNotice([string]$text, [string]$title) {
+	if ($form.WindowState -eq 'Minimized') { $form.WindowState = 'Normal' }
+	$owner = New-Object System.Windows.Forms.Form
+	$owner.TopMost = $true
+	try { [void][System.Windows.Forms.MessageBox]::Show($owner, $text, $title, 'OK', 'Warning') } finally { $owner.Dispose() }
+}
+
+# Der Mitspieler ist weg: benachrichtigen oder zusätzlich speichern und TF3 beenden.
+function Invoke-LauncherPeerLost([string]$mode) {
+	$script:liveBusy = $true
+	try {
+		Write-LauncherLog 'Mitspieler weg: keine Verbindung zu seinem Spiel.'
+		Invoke-LauncherSignal
+		if ($mode -ne 'Exit') {
+			Show-SessionNotice "Der Mitspieler ist weg (Absturz, Spiel beendet oder Verbindung unterbrochen).`r`n`r`nDein TF3 läuft weiter. Speichere, bevor du weiterspielst." 'Mitspieler weg'
+			return
+		}
+		try {
+			$tick = { param($text, $done, $total) Set-LauncherProgress $text $done $total; [System.Windows.Forms.Application]::DoEvents(); return $false }
+			$saved = Save-AndCloseGame 'Mitspieler weg' $PeerLostSaveName $tick
+			Show-SessionNotice "Der Mitspieler ist weg.`r`n`r`n$saved" 'Mitspieler weg'
+		} catch {
+			Write-LauncherLog "Mitspieler weg: $($_.Exception.Message)"
+			Show-SessionNotice "Der Mitspieler ist weg.`r`n`r`n$($_.Exception.Message)`r`n`r`nBitte jetzt im Spiel selbst speichern und TF3 beenden." 'Mitspieler weg'
+		}
+	}
+	finally { $script:liveBusy = $false }
+}
 
 # Desync-Schutz: dem Mitspieler Bescheid sagen, speichern, TF3 beenden.
 function Invoke-LauncherDesync([string]$why) {
@@ -916,18 +979,10 @@ function Invoke-LauncherDesync([string]$why) {
 	$script:desyncMemory.Done = $true
 	Write-LauncherLog "Desync: $why. Der Stand wird gespeichert und TF3 danach beendet."
 	try {
-		$saveDir = Get-SaveFolder $steam
-		if (-not $saveDir) { throw 'Kein Spielstandordner gefunden.' }
 		$tick = { param($text, $done, $total) Set-LauncherProgress $text $done $total; [System.Windows.Forms.Application]::DoEvents(); return $false }
 		Invoke-LauncherSignal
-		$copy = Invoke-DesyncExit $gameBox.Text.Trim() $saveDir $tick
-		if ($trimBox.Checked) {
-			$removed = Remove-OldDesyncSaves $saveDir
-			if ($removed) { Write-LauncherLog "Desync: $removed ältere Desync-Stände gelöscht" }
-		}
-		Write-LauncherLog "Desync: gespeichert als '$([IO.Path]::GetFileNameWithoutExtension($copy))'. TF3 wurde beendet."
-		if ($form.WindowState -eq 'Minimized') { $form.WindowState = 'Normal' }
-		[void][System.Windows.Forms.MessageBox]::Show("Die Spiele sind auseinandergelaufen ($why).`r`n`r`nDein Stand ist als '$([IO.Path]::GetFileNameWithoutExtension($copy))' gespeichert und TF3 wurde beendet. Der Gastgeber kann den Spielstand erneut bereitstellen.", 'Desync')
+		$saved = Save-AndCloseGame 'Desync' $DesyncSaveName $tick
+		Show-SessionNotice "Die Spiele sind auseinandergelaufen ($why).`r`n`r`n$saved Der Gastgeber kann den Spielstand erneut bereitstellen." 'Desync'
 	} catch {
 		$problem = $_.Exception.Message
 		Write-LauncherLog "Desync-Schutz: $problem"
@@ -1146,6 +1201,11 @@ $timer.Add_Tick({
 				Invoke-LauncherDesync $why
 				return
 			}
+		}
+		if ((Test-PeerLost $values $script:peerLostMemory ([DateTime]::UtcNow)) -and $peerLostBox.SelectedIndex -gt 0 -and
+			@(Get-ResyncGameProcesses $GameProcessName | ForEach-Object { [string]$_.Id }) -contains $values.pid) {
+			Invoke-LauncherPeerLost $peerLostValues[$peerLostBox.SelectedIndex]
+			return
 		}
 		$reason = Get-LauncherResyncReason $values
 		# Ohne Verbindung: in welcher Runde ist der Mitspieler (höchstens alle 10 Sekunden lesen)?

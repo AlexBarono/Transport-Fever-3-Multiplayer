@@ -1,6 +1,6 @@
 # Roadmap für Transport Fever 3 Multiplayer
 
-**25. Dezember 2026 · v77 (0.76.0) · Bridge v18**
+**25. Dezember 2026 · v78 (0.77.0) · Bridge v18**
 
 [Funktionsübersicht](../README.md#was-schon-funktioniert) · [Projektaufbau und Quellcode](plan.md) · [Testberichte](README.md)
 

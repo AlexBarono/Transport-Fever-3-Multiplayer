@@ -49,7 +49,13 @@ try {
     foreach($e in 'game rejected abc','peer rejected abc','save reloaded with pending actions; restart'){
         Check ((Get-DesyncReason (Values @{error=$e}) (New-DesyncMemory) $now) -eq $e) "Missed: $e"
     }
-    Check ($null -ne (Get-DesyncReason (Values @{world='diff';world_fields='loan'}) (New-DesyncMemory) $now)) 'Loan difference missed'
+    $loan=New-DesyncMemory
+    foreach($ck in 204,204,205){ Check ($null -eq (Get-DesyncReason (Values @{world='diff';world_fields='loan';world_ck="$ck"}) $loan $now)) "A loan still on its way ended the game at check $ck" }
+    Check ($null -ne (Get-DesyncReason (Values @{world='diff';world_fields='loan';world_ck='206'}) $loan $now)) 'Lasting loan difference missed'
+    $loan=New-DesyncMemory
+    [void](Get-DesyncReason (Values @{world='diff';world_fields='loan';world_ck='204'}) $loan $now)
+    [void](Get-DesyncReason (Values @{world='same';world_ck='205'}) $loan $now)
+    Check ($null -eq (Get-DesyncReason (Values @{world='diff';world_fields='loan';world_ck='206'}) $loan $now)) 'A settled loan difference must be forgotten'
     $memory=New-DesyncMemory
     $clock=Values @{world='diff';world_fields='clock'}
     Check ($null -eq (Get-DesyncReason $clock $memory $now)) 'Short clock stop reported'
@@ -57,6 +63,27 @@ try {
     $memory.Done=$true
     Check ($null -eq (Get-DesyncReason (Values @{error='game rejected a'}) $memory $now)) 'Reported twice for one game'
     Check ($null -ne (Get-DesyncReason (Values @{pid='8';error='game rejected a'}) $memory $now)) 'A new game must be guarded again'
+
+    $lost=New-PeerLostMemory
+    $gone=Values @{connected='0';peer_ready='0'}
+    Check (-not (Test-PeerLost $gone $lost $now)) 'A partner who never connected cannot be lost'
+    [void](Test-PeerLost (Values @{connected='1';peer_ready='1'}) $lost $now)
+    Check (-not (Test-PeerLost $gone $lost $now)) 'Partner reported lost at once'
+    [void](Test-PeerLost (Values @{connected='1';peer_ready='0'}) $lost $now.AddSeconds(10))
+    Check (-not (Test-PeerLost $gone $lost $now.AddSeconds(30))) 'A short outage counted'
+    Check (Test-PeerLost $gone $lost $now.AddSeconds(51)) 'Lost partner missed'
+    Check (-not (Test-PeerLost $gone $lost $now.AddSeconds(90))) 'Lost partner reported twice'
+
+    $current=Join-Path $saveDir 'Mein Stand.sav'; $taken=Join-Path $saveDir 'genommen.sav'
+    [IO.File]::WriteAllText($current,'before'); [IO.File]::WriteAllText($taken,'after')
+    $backup=Copy-OverCurrentSave $taken $current
+    Check ([IO.File]::ReadAllText($current) -eq 'after') 'Current save not overwritten'
+    Check ([IO.File]::ReadAllText((Join-Path $saveDir "$backup.sav")) -eq 'before') 'Previous content not kept'
+
+    $options=Join-Path $base 'settings.json'
+    Set-LauncherOptions @{SaveOverCurrent=$true;PeerLost='Exit'} $options
+    $read=Get-LauncherOptions $options
+    Check ($read.SaveOverCurrent -and $read.PeerLost -eq 'Exit') 'New options not stored'
 
     $script:alive=$true
     function Get-ResyncGameProcesses($n){ if($script:alive){return @([pscustomobject]@{Id=7;HasExited=$false})}; return @() }
