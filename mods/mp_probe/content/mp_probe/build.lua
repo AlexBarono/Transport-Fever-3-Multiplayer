@@ -1326,6 +1326,51 @@ build.LIST_KINDS = { "table", "vector" }
 -- TF2 scripts number all new entities of a proposal with one shared counter (-1, -2, ...), so a node
 -- must not reuse a segment's placeholder. The line numbers both from -1; here the nodes move behind
 -- the segments (-1 becomes -(segments + 1)). Real (positive) ids of existing nodes stay as they are.
+--- After a replayed road/track build: every new connection must exist exactly once, and every
+-- removed one must be gone. Two PCs, v74: after a stop build the host had one segment more than
+-- the client, although the game had reported success.
+-- Buildings lay their own entrances, so builds with constructions are not checked.
+-- @param count function(p0, p1) -> number of segments connecting these two positions, their ids
+-- @return boolean ok, string text, number checked
+function build.check_segments(data, count)
+	if #(data.constructions or {}) > 0 or #(data.demolished or {}) > 0 or data.native_replacement then
+		return true, "", 0
+	end
+	local new_nodes = {}
+	for _, n in ipairs(data.nodes or {}) do new_nodes[n.id] = n.position end
+	local function position(ref)
+		return new_nodes[ref] or (data.positions_of or {})[ref]
+	end
+	local wanted, order = {}, {}
+	local function want(p0, p1, added)
+		local a = string.format("%.1f,%.1f,%.1f", p0.x, p0.y, p0.z)
+		local b = string.format("%.1f,%.1f,%.1f", p1.x, p1.y, p1.z)
+		local key = a < b and (a .. "|" .. b) or (b .. "|" .. a)
+		if not wanted[key] then
+			wanted[key] = { p0 = p0, p1 = p1, n = 0, removed = false }
+			order[#order + 1] = wanted[key]
+		end
+		local w = wanted[key]
+		if added then w.n = w.n + 1 else w.removed = true end
+	end
+	for _, s in ipairs(data.segments or {}) do
+		local p0, p1 = position(s.node0), position(s.node1)
+		if p0 and p1 then want(p0, p1, true) end
+	end
+	for _, r in ipairs(data.removed_segments or {}) do want(r.p0, r.p1, false) end
+	local wrong = {}
+	for _, w in ipairs(order) do
+		local found, ids = count(w.p0, w.p1)
+		if found ~= w.n then
+			wrong[#wrong + 1] = string.format("%.1f,%.1f to %.1f,%.1f: expected %d, found %d%s%s",
+				w.p0.x, w.p0.y, w.p1.x, w.p1.y, w.n, found, w.removed and " (replaced)" or "",
+				ids and #ids > 0 and " ids " .. table.concat(ids, ",") or "")
+		end
+	end
+	if #wrong == 0 then return true, "", #order end
+	return false, table.concat(wrong, "; "), #order
+end
+
 function build.node_entity(data, id)
 	if id < 0 then return id - #data.segments end
 	return id

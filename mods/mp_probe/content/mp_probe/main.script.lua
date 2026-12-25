@@ -24,7 +24,7 @@ local money_log = require("/mp_probe/money_log.lua")
 local main = {}
 
 --- Bump to re-run the one-time probe in a savegame that already ran it.
-main.PROBE_VERSION = 75
+main.PROBE_VERSION = 76
 main.SNAPSHOT_EVERY = 300
 --- Depth and line budget for the structure dump of the first event of each kind.
 main.EVENT_PARAM_DEPTH = 7
@@ -733,6 +733,7 @@ function main.network_continue(env, state)
 			follow.phase = "verify"
 		else
 			main.verify_node_configs(env, follow.data, state)
+			main.verify_segments(env, follow.data, state)
 			follow = nil
 		end
 	end)
@@ -775,6 +776,21 @@ function main.check_replacement_later(env, data, state)
 		}
 	end
 	state:set(live)
+end
+
+--- Reports a replayed road/track build whose result differs from what was sent. The action counts
+-- as failed only where a failed action is skipped; elsewhere it is logged and nothing blocks.
+function main.verify_segments(env, data, state)
+	local index = nil
+	local ok, matches, text, checked = pcall(build.check_segments, data, function(p0, p1)
+		index = index or world.node_index(env)
+		return world.count_segments(env, index, p0, p1)
+	end)
+	if not ok then logger.info("replay check: unreadable (" .. tostring(matches):sub(1, 160) .. ")"); return end
+	if checked == 0 then return end
+	if matches then logger.info("replay check: " .. checked .. " connection(s) as sent"); return end
+	logger.info("replay check MISMATCH: " .. text)
+	if main.skip_failures(env) then transport.fail(state, "replayed road or track differs: " .. text) end
 end
 
 function main.verify_node_configs(env, data, state)
