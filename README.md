@@ -114,7 +114,7 @@ Nach einem Steam-Update das Spiel schließen und mit dem Launcher eine frische g
 5. Erst sobald der andere Launcher verbunden ist, erscheinen beim Gastgeber Spielstandliste und **Spielstand bereitstellen**. Einen Stand auswählen und bereitstellen. Der Mitspieler empfängt und prüft ihn automatisch; alte gleichnamige Dateien bleiben als `.bak` erhalten. Ein noch laufendes TF3 wird für die neue Sitzung beendet.
 6. Nach bestätigtem Empfang und Einrichtung wird **Spiel für beide starten** grün. Beide Spiele starten über Steam und laden den gemeinsamen Stand automatisch, einschließlich Aktivierung der Multiplayer-Mod. Ein bereits laufendes TF3 wird vorher geschlossen. Beide Launcher bleiben geöffnet.
 
-Der Internetweg benötigt keinen Vermittlungsserver. Er ersetzt jedoch keine fehlende Erreichbarkeit. Steam-Relays sind hier nicht integriert. Spielaktionen laufen über TLS; Spielstände laufen seit v52 unverschlüsselt über denselben öffentlichen TCP-Port. Die Einladung wird in beiden Fällen geprüft. [Internettransport](docs/v49-internet.md).
+Der Internetweg benötigt keinen Vermittlungsserver. Er ersetzt jedoch keine fehlende Erreichbarkeit. Steam-Relays sind hier nicht integriert. Spielaktionen, Spielstände und Lobby-Befehle laufen TLS-verschlüsselt über denselben öffentlichen TCP-Port. Beide PCs brauchen denselben Launcher-Stand. [Internettransport](docs/v49-internet.md).
 
 ## Starten über euer gemeinsames VPN
 

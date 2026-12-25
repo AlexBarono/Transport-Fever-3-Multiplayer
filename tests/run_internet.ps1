@@ -1,4 +1,4 @@
-﻿param([switch]$SkipSave, [ValidateSet('127.0.0.1','::1')][string]$TunnelAddress = '::1', [switch]$CheckRouter, [switch]$EncryptedSaves)
+﻿param([switch]$SkipSave, [ValidateSet('127.0.0.1','::1')][string]$TunnelAddress = '::1', [switch]$CheckRouter)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
 . (Join-Path $root 'tools\internet.ps1')
@@ -50,7 +50,7 @@ try {
     Check ($hostTunnel.Rejected -ge 1) 'Rejected invitation not counted'
     # Begin tunnelling before TF3 exists, then create the game endpoint later.
     $clientPort=Free-Port
-    $clientTunnel=[TF3MP.Internet.Tunnel]::StartClient($TunnelAddress,$hostTunnel.Port,$hostTunnel.Fingerprint,$hostTunnel.Key,$clientPort,[bool]$EncryptedSaves)
+    $clientTunnel=[TF3MP.Internet.Tunnel]::StartClient($TunnelAddress,$hostTunnel.Port,$hostTunnel.Fingerprint,$hostTunnel.Key,$clientPort)
     $gameReservation.Stop()
     Wait-Until { $clientTunnel.GameChannelConnected }
     Start-Sleep -Seconds 16
@@ -73,7 +73,7 @@ try {
     $nativePeerPort=$from.Port
     $clientTunnel.Dispose(); Wait-Until { -not $hostTunnel.GameChannelConnected }
     [TF3MP.Internet.Tunnel]::Probe('127.0.0.1',$hostTunnel.Port,$hostTunnel.Fingerprint,$hostTunnel.Key)
-    $clientTunnel=[TF3MP.Internet.Tunnel]::StartClient($TunnelAddress,$hostTunnel.Port,$hostTunnel.Fingerprint,$hostTunnel.Key,$clientPort,[bool]$EncryptedSaves)
+    $clientTunnel=[TF3MP.Internet.Tunnel]::StartClient($TunnelAddress,$hostTunnel.Port,$hostTunnel.Fingerprint,$hostTunnel.Key,$clientPort)
     Wait-Until { $clientTunnel.GameChannelConnected }
     $bytes=[Text.Encoding]::ASCII.GetBytes('TF3MP/1 HELLO reconnected'); [void]$udp.Send($bytes,$bytes.Length,$target)
     $from=New-Object Net.IPEndPoint([Net.IPAddress]::Any,0); $got=$game.Receive([ref]$from)
@@ -87,20 +87,13 @@ try {
     } finally { $waiting.Close() }
     Add-Type -TypeDefinition @'
 using System; using System.IO; using System.Net; using System.Net.Sockets; using System.Security.Cryptography; using System.Threading.Tasks;
-public static class InternetPlainAuthFixture {
-    static string Read(Stream s) { string result=""; for(int i=0;i<160;i++){int b=s.ReadByte(); if(b<0) throw new EndOfStreamException(); if(b==10) return result; result+=(char)b;} throw new IOException(); }
-    static void Line(Stream s,string value) { byte[] b=System.Text.Encoding.ASCII.GetBytes(value+"\n"); s.Write(b,0,b.Length); }
-    static string Mac(string key,string nonce,string other,string pin) { using(HMACSHA256 h=new HMACSHA256(System.Text.Encoding.ASCII.GetBytes(key))) return BitConverter.ToString(h.ComputeHash(System.Text.Encoding.ASCII.GetBytes("TF3MP-PLAIN/1|TCP|client|"+nonce+"|"+other+"|"+pin))).Replace("-","").ToLowerInvariant(); }
-    public static bool Refuse(int port,string key,string pin,bool replay) {
-        string nonce=new string('a',64), proof=null;
-        if(replay) using(TcpClient c=new TcpClient("127.0.0.1",port)) {
-            c.ReceiveTimeout=7000; Stream s=c.GetStream(); Line(s,"TF3MP-PLAIN/1"); Line(s,nonce);
-            string challenge=Read(s); Read(s); proof=Mac(key,nonce,challenge,pin);
-        }
+public static class InternetPlainFixture {
+    // The former unencrypted save path must be closed without reaching the game port.
+    public static bool Refuse(int port) {
         using(TcpClient c=new TcpClient("127.0.0.1",port)) {
-            c.ReceiveTimeout=7000; Stream s=c.GetStream(); Line(s,"TF3MP-PLAIN/1"); Line(s,nonce);
-            string challenge=Read(s); Read(s); Line(s,replay ? proof : Mac(key,nonce,challenge,pin));
-            try { return s.ReadByte()==-1; } catch(IOException) {return true;}
+            c.ReceiveTimeout=12000; Stream s=c.GetStream();
+            byte[] b=System.Text.Encoding.ASCII.GetBytes("TF3MP-PLAIN/1\n"+new string('a',64)+"\n"); s.Write(b,0,b.Length);
+            try { int n; while((n=s.ReadByte())!=-1) if(n=='\n') return false; return true; } catch(IOException) { return true; }
         }
     }
 }
@@ -126,10 +119,7 @@ public static class InternetHalfCloseFixture {
     }
 }
 '@
-    $refusals=$hostTunnel.Rejected
-    Check ([InternetPlainAuthFixture]::Refuse($hostTunnel.Port,('b'*64),$hostTunnel.Fingerprint,$false)) 'Wrong plain TCP invitation key accepted'
-    Check ([InternetPlainAuthFixture]::Refuse($hostTunnel.Port,$hostTunnel.Key,$hostTunnel.Fingerprint,$true)) 'Replayed plain TCP proof accepted'
-    Wait-Until {$hostTunnel.Rejected -ge $refusals+2}
+    Check ([InternetPlainFixture]::Refuse($hostTunnel.Port)) 'Unencrypted save connection accepted'
     Check ($clientTunnel.InvitationId -eq $hostTunnel.InvitationId) 'Invitation identifiers differ'
     # The control channel is silent while the data sockets transfer the save.
     $idleReply=[InternetHalfCloseFixture]::IdleReply($hostPort)
@@ -187,9 +177,7 @@ try {
         $stats=Get-Content $output -Raw | ConvertFrom-Json
         Check ($stats.Streams -eq 4 -and $stats.Method -eq 'continuous') 'Four save streams not used'
         Check ($hostTunnel.TcpBytes -ge 16MB -and $clientTunnel.TcpBytes -ge 16MB) 'Transfer bytes missing'
-        Check ($clientTunnel.SaveEncrypted -eq [bool]$EncryptedSaves) 'Wrong save encryption mode'
-        if($EncryptedSaves){Check ($hostTunnel.TlsConnections -ge 5) 'TLS compatibility path not exercised'}
-        else {Check ($hostTunnel.ClearConnections -ge 5 -and $hostTunnel.TlsConnections -eq 0) 'Save bytes still use TLS'}
+        Check ($hostTunnel.TlsConnections -ge 5) 'Save transfer did not use TLS'
     }
     if($CheckRouter) {
         $lan=Get-InternetLanIPv4; $owner='TF3MP test '+[Guid]::NewGuid().ToString('N')
@@ -201,7 +189,7 @@ try {
         $query=Invoke-InternetUpnp Query $hostTunnel.Port $lan $owner
         Check (-not $query.Occupied) 'Test router mapping was not removed'
     }
-    Write-Host "Internet transport: $passed checks passed ($TunnelAddress, save TLS=$EncryptedSaves; authenticated invitation, idle control, UDP, half-close and four save streams)."
+    Write-Host "Internet transport: $passed checks passed ($TunnelAddress; authenticated invitation, idle control, UDP, half-close and four save streams)."
 } catch { Write-Host $_.ScriptStackTrace; Write-Host ('Passed: '+$passed+' Ports: '+$hostPort+'/'+$hostTunnel.Port+'/'+$clientPort+' Accepted: '+$hostTunnel.Accepted+' KeysEqual: '+($hostTunnel.Key -eq $clientTunnel.Key)+' PinsEqual: '+($hostTunnel.Fingerprint -eq $clientTunnel.Fingerprint)+' Rejected: '+$hostTunnel.Rejected+' Host: '+$hostTunnel.GameChannelConnected+' '+$hostTunnel.LastError+' Client: '+$clientTunnel.GameChannelConnected+' '+$clientTunnel.LastError); throw } finally {
     $gameReservation.Stop()
     if($receiver -and -not $receiver.HasExited) { $receiver.Kill(); $receiver.WaitForExit() }
