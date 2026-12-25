@@ -679,6 +679,42 @@ test("native cargo indexes replace an unsupported iterator and deduplicate freig
 	end
 end)
 
+test("cargo waiting at a stock is listed as time and entity pairs, as TF3 does", function()
+	local m = world_mock(); local e = m.env.api.engine
+	e.system.simEntityAtStockSystem = { getStock2SimEntityMap = function() return { [{ m.ca, 0 }] = { { 0, m.cargoid } } } end }
+	e.system.simEntityAtVehicleSystem = { getVehicle2Cargo2SimEntitesMap = function() return {} end }
+	local values, missing, stats = finish(m)
+	assert(values.hcargo, tostring(stats.hcargo))
+	m.entities[m.cargoid].SIM_CARGO.pickupTime = 58000
+	differs(values, finish(m), "hcargo")
+end)
+
+test("equal pieces of freight are counted together and still compared", function()
+	local m = world_mock()
+	local one = finish(m)
+	m.entities[m.cargoid + 1] = copy(m.entities[m.cargoid])
+	local values, _, _, lists = finish(m)
+	differs(one, values, "hcargo")
+	local freight = 0
+	for _, row in ipairs(lists.hcargo) do
+		if row.d:find(" source ", 1, true) then
+			freight = freight + 1
+			assert(row.d:find(" x2 ", 1, true), row.d)
+		end
+	end
+	assert(freight == 1, tostring(freight))
+end)
+
+test("a vehicle whose depot is gone is still read", function()
+	local m = world_mock(); local e = m.env.api.engine
+	local get = e.getComponent
+	e.getComponent = function(id, c) assert(id >= 0, "Invalid entity"); return get(id, c) end
+	m.entities[m.vid].TRANSPORT_VEHICLE.depot = 77
+	e.system.streetConnectorSystem.getConstructionEntityForDepot = function() return -1 end
+	local values, _, stats = finish(m)
+	assert(values.hveh and values.hpos, tostring(stats.hveh))
+end)
+
 test("long routes use per-stop item bounds and retain the existing complete digest", function()
 	local m = world_mock()
 	local stops = m.entities[m.lineid].LINE.stops

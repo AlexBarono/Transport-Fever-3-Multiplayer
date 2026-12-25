@@ -69,7 +69,8 @@ end
 
 local function game(role)
 	-- The one-time journal test has its own test below.
-	local g = { role = role, logs = {}, sent = {}, vars = { TF3MP_ROLE = role }, s = { journal_test = main.PROBE_VERSION },
+	local g = { role = role, logs = {}, sent = {}, -- Both games have loaded; the load pause has its own test.
+		vars = { TF3MP_ROLE = role, TF3MP_OWN_LOAD = "ready=1 both=1" }, s = { journal_test = main.PROBE_VERSION },
 		speed = 1, gt = 0, clock = 0, balance = 1000000, loan = 0, lines = 3, veh = 5, st = 4, con = 2,
 		date_base = sync.days(2026, 1, 1), ms_per_day = 600000, date_shift = 0, book_works = true,
 		events = {}, events_sent = 0 }
@@ -1309,6 +1310,27 @@ test("ordered menu and action holds preserve the full request and its version", 
 			local state = sync.decode(g.vars.TF3MP_OWN_GUI)
 			assert(state.speed == 4 and state.ver == version and not has(g.logs, "speed changed here: paused"))
 		end
+	end
+end)
+
+test("after loading, an ordered game stays paused until the other one has loaded too", function()
+	for _, first in ipairs({ "host", "client" }) do
+		local h, c = pair()
+		h.vars.TF3MP_ORDERING, c.vars.TF3MP_ORDERING = "1", "1"
+		h.speed, c.speed = 2, 2
+		h.vars.TF3MP_OWN_LOAD, c.vars.TF3MP_OWN_LOAD = nil, nil
+		local early, late = first == "host" and h or c, first == "host" and c or h
+		for _ = 1, 20 do early.gui() end
+		assert(early.speed == 0, "ran on before the other game had loaded")
+		for _ = 1, 12 do late.gui(); early.gui() end
+		assert(h.speed == 2 and c.speed == 2, h.speed .. "/" .. c.speed)
+		for _, g in ipairs({ h, c }) do
+			assert(sync.decode(g.vars.TF3MP_OWN_LOAD).both == 1 and not has(g.logs, "speed changed here: paused"))
+		end
+		-- A partner that goes away later does not pause the game again.
+		early.vars.TF3MP_PEER_LOAD = nil
+		for _ = 1, 8 do early.gui() end
+		assert(early.speed == 2)
 	end
 end)
 

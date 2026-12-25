@@ -73,7 +73,7 @@ local function game(role, gt)
     g.role, g.gt, g.speed, g.clock, g.events = role, gt, model.speed or 0, 0, {}
     g.engine_pending, g.gui, g.assignments = {}, {speed={}}, 0
     g.uploads, g.fragmented_messages = {}, 0
-    g.vars = {TF3MP_ROLE=role,TF3MP_ORDERING="1",TF3MP_WORLD=(role=="host" and "1" or "2").."-123-1"}
+    g.vars = {TF3MP_ROLE=role,TF3MP_ORDERING="1",TF3MP_OWN_LOAD="ready=1 both=1",TF3MP_WORLD=(role=="host" and "1" or "2").."-123-1"}
     g.vars.TF3MP_WORLD_ACK = g.vars.TF3MP_WORLD
     g.env.os = {getenv=function(key)return g.vars[key] end,clock=function()return g.clock end}
     g.env.api.type.ComponentType.GAME_TIME = "GAME_TIME"

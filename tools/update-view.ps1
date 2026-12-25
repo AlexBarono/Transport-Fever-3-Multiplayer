@@ -33,7 +33,7 @@ function Start-LauncherUpdatePreparation([string]$ZipPath='') {
     $blocked=Get-LauncherCurrentUpdateBlock
     if($blocked){Write-LauncherLog $blocked;$updateStatus.Text=$blocked;return}
     try{$target=Assert-LauncherUpdateRoot $Root}catch{Write-LauncherLog $_.Exception.Message;return}
-    $script:updateWork=Join-Path (Split-Path -Parent $target) ('.tf3mp-update-'+[guid]::NewGuid().ToString('N'))
+    $script:updateWork=Join-Path (Get-LauncherUpdateState) ('.tf3mp-update-'+[guid]::NewGuid().ToString('N'))
     $script:updateBusy=$true;$script:updateOperation='prepare'
     $script:updateAfterPrepare=-not [bool]$ZipPath
     $updateStatus.Text=if($ZipPath){'Prüfe Update-ZIP ...'}else{'Lade und prüfe das Update ...'}
@@ -61,7 +61,7 @@ function Update-LauncherUpdateJob {
             $script:updatePrepared=$result
             $apply=$script:updateAfterPrepare
             $updateStatus.Text="Version $($result.Version) ist geprüft. Mit einem Klick installieren und neu starten."
-            Write-LauncherLog "Update v$($result.Version) ist vorbereitet. Links auf 'v$($result.Version) installieren' klicken. Der vorherige Paketordner wird gesichert."
+            Write-LauncherLog "Update v$($result.Version) ist vorbereitet. Links auf 'v$($result.Version) installieren' klicken. Er bleibt im selben Ordner."
         }
     }catch{
         $updateStatus.Text='Update fehlgeschlagen. Details stehen im Protokoll.'

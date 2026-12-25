@@ -116,15 +116,23 @@ function Get-Process {
     }
     Microsoft.PowerShell.Management\Get-Process @PSBoundParameters
 }
-function Move-Item {
-    param($LiteralPath,$Destination)
-    $script:fixtureMoves++
-    if($env:TF3MP_UPDATE_FIXTURE_MOVE_FAIL -eq '1' -and $script:fixtureMoves -eq 2){throw 'Scripted second rename failure'}
-    Microsoft.PowerShell.Management\Move-Item -LiteralPath $LiteralPath -Destination $Destination -ErrorAction Stop
+function Copy-LauncherUpdateFile {
+    param($Source,$Target)
+    if($env:TF3MP_UPDATE_FIXTURE_COPY_FAIL -eq '1' -and $Source -like '*\package\tools\update.ps1'){throw 'Scripted copy failure'}
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $Target))
+    Copy-Item -LiteralPath $Source -Destination $Target -Force -ErrorAction Stop
 }
 '@
     Add-Content -LiteralPath (Join-Path $portable 'tools\update.ps1') -Value $processMock -Encoding UTF8
-    [IO.File]::WriteAllText((Join-Path $portable 'personal-note.txt'),'retain in backup')
+    [IO.File]::WriteAllText((Join-Path $portable 'personal-note.txt'),'my own file')
+    # A file of the old package that the new one no longer has.
+    [IO.File]::WriteAllText((Join-Path $portable 'tools\obsolete.ps1'),'# old')
+    $inventoryPath=Join-Path $portable 'package-manifest.json'
+    $inventory=Get-Content -LiteralPath $inventoryPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    $inventory.files=@($inventory.files)+@([pscustomobject]@{path='tools/obsolete.ps1';sha256=('a'*64)})
+    $inventory | ConvertTo-Json -Depth 5 -Compress | Set-Content -LiteralPath $inventoryPath -Encoding UTF8
+    $env:LOCALAPPDATA=Join-Path $testRoot 'profile'
+    $siblings=@(Get-ChildItem -LiteralPath $testRoot -Directory | ForEach-Object Name)
     Check ((Assert-LauncherUpdateRoot $portable) -eq [IO.Path]::GetFullPath($portable).TrimEnd('\','/')) 'Valid portable root rejected'
     [void][IO.Directory]::CreateDirectory((Join-Path $portable '.git'))
     Reject {Assert-LauncherUpdateRoot $portable} 'Git checkout can be replaced'
@@ -136,7 +144,6 @@ function Move-Item {
     Check ((Get-LauncherPackageVersion $portable) -eq 66) 'Preparation changed the running package'
     # The helper must ignore modifications to previously extracted staging files.
     [IO.File]::WriteAllText((Join-Path $prepared.Directory 'package\README.md'),'tampered stage')
-    $env:LOCALAPPDATA=Join-Path $testRoot 'profile'
     . (Join-Path $PSScriptRoot '..\tools\friends.ps1')
     . (Join-Path $PSScriptRoot '..\tools\internet.ps1')
     $invite=New-InternetInvitation '2001:db8::1' 47801 ('a'*64) ('b'*64)
@@ -150,11 +157,13 @@ function Move-Item {
     Check ($process.WaitForExit(20000) -and $process.ExitCode -eq 1) 'Helper ignored a game started after preparation'
     Check ((Get-LauncherPackageVersion $portable) -eq 66) 'Rejected update changed the old package'
     $env:TF3MP_UPDATE_FIXTURE_GAME=''
-    $env:TF3MP_UPDATE_FIXTURE_MOVE_FAIL='1'
+    $env:TF3MP_UPDATE_FIXTURE_COPY_FAIL='1'
     $process=Start-Process (Join-Path $PSHOME 'powershell.exe') -WindowStyle Hidden -PassThru -WorkingDirectory $testRoot -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"'+$helper+'"'),'-Directory',('"'+$prepared.Directory+'"'),'-NoRestart')
-    Check ($process.WaitForExit(20000) -and $process.ExitCode -eq 1) 'Second rename failure was not reported'
+    Check ($process.WaitForExit(20000) -and $process.ExitCode -eq 1) 'Failed file replacement was not reported'
     Check ((Get-LauncherPackageVersion $portable) -eq 66 -and (Test-Path -LiteralPath (Join-Path $portable 'personal-note.txt'))) 'Failed replacement did not restore the old folder'
-    $env:TF3MP_UPDATE_FIXTURE_MOVE_FAIL=''
+    Check ([IO.File]::ReadAllText((Join-Path $portable 'README.md')) -eq 'Fixture v67' -and (Test-Path -LiteralPath (Join-Path $portable 'tools\obsolete.ps1'))) 'Partial update left behind'
+    $env:TF3MP_UPDATE_FIXTURE_COPY_FAIL=''
+    [IO.File]::WriteAllText((Join-Path $portable 'README.md'),'Fixture v66')
     $waitScript=Join-Path $testRoot 'old-launcher.ps1';Set-Content -LiteralPath $waitScript -Value 'Start-Sleep -Seconds 30'
     $oldLauncher=Start-Process (Join-Path $PSHOME 'powershell.exe') -WindowStyle Hidden -PassThru -WorkingDirectory $testRoot -ArgumentList @('-NoProfile','-File',('"'+$waitScript+'"'))
     Remove-Item -LiteralPath (Join-Path $prepared.Directory 'ready.txt') -Force
@@ -167,9 +176,12 @@ function Move-Item {
     Check ($process.WaitForExit(20000) -and $process.ExitCode -eq 0) ('Update helper failed: '+$(if(Test-Path -LiteralPath (Join-Path $prepared.Directory 'error.txt')){Get-Content -LiteralPath (Join-Path $prepared.Directory 'error.txt') -Raw}))
     Check ((Get-LauncherPackageVersion $portable) -eq 67) 'New version not installed'
     Check ([IO.File]::ReadAllText((Join-Path $portable 'README.md')) -eq 'Fixture v67') 'Altered staging file installed'
-    $backups=@(Get-ChildItem -LiteralPath $testRoot -Directory -Filter 'Portable launcher with spaces.previous-*')
-    Check ($backups.Count -eq 1 -and (Get-LauncherPackageVersion $backups[0].FullName) -eq 66) 'Old version not preserved'
-    Check ([IO.File]::ReadAllText((Join-Path $backups[0].FullName 'personal-note.txt')) -eq 'retain in backup') 'Extra user file lost'
+    $added=@(Get-ChildItem -LiteralPath $testRoot -Directory | ForEach-Object Name | Where-Object {$siblings -notcontains $_ -and $_ -ne 'profile'})
+    Check (-not $added.Count) ("The update created a folder next to the package: $added")
+    $backup=Join-Path (Get-LauncherUpdateState) 'backup'
+    Check ((Get-LauncherPackageVersion $backup) -eq 66) 'Old version not preserved'
+    Check ([IO.File]::ReadAllText((Join-Path $portable 'personal-note.txt')) -eq 'my own file') 'Own file lost'
+    Check (-not (Test-Path -LiteralPath (Join-Path $portable 'tools\obsolete.ps1'))) 'Obsolete package file kept'
     Check ([IO.File]::ReadAllText($identity) -eq 'unchanged identity') 'Invitation identity changed'
     $restored=@(Get-LauncherFriends)
     Check ($restored.Count -eq 1 -and $restored[0].Id -eq $contact.Id -and $restored[0].Name -eq $contact.Name -and $restored[0].Address -eq $invite) 'Saved friend did not survive update'
@@ -183,7 +195,7 @@ function Move-Item {
 }finally{
     $env:LOCALAPPDATA=$oldLocal
     $env:TF3MP_UPDATE_FIXTURE_GAME=''
-    $env:TF3MP_UPDATE_FIXTURE_MOVE_FAIL=''
+    $env:TF3MP_UPDATE_FIXTURE_COPY_FAIL=''
     if($process -and -not $process.HasExited){$process.Kill();$process.WaitForExit()}
     if($oldLauncher -and -not $oldLauncher.HasExited){$oldLauncher.Kill();$oldLauncher.WaitForExit()}
     $full=[IO.Path]::GetFullPath($testRoot)

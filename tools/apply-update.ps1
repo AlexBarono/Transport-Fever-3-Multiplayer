@@ -1,13 +1,13 @@
 ﻿param([Parameter(Mandatory=$true)][string]$Directory,[int]$ParentId=0,[switch]$NoRestart)
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'update.ps1')
-$root='';$backup='';$moved=$false;$installed=$false
+$root=''
 try{
     $job=[IO.Path]::GetFullPath($Directory).TrimEnd('\')
     if($job -cne [IO.Path]::GetFullPath($PSScriptRoot).TrimEnd('\')){throw 'Der Updatehelfer muss aus seinem Arbeitsordner gestartet werden.'}
     $plan=Get-Content -LiteralPath (Join-Path $job 'plan.json') -Raw | ConvertFrom-Json
     $root=Assert-LauncherUpdateRoot $plan.Root
-    if($plan.Schema -ne 1 -or (Split-Path -Parent $job) -cne (Split-Path -Parent $root) -or
+    if($plan.Schema -ne 1 -or (Split-Path -Parent $job) -ne (Get-LauncherUpdateState) -or
         (Split-Path -Leaf $job) -notmatch '^\.tf3mp-update-[0-9a-f]{32}$'){throw 'Ungültiger Updateauftrag.'}
     [IO.File]::WriteAllText((Join-Path $job 'ready.txt'),'ready')
     if($ParentId -gt 0){
@@ -28,14 +28,10 @@ try{
     Remove-Item -LiteralPath $stageFull -Recurse -Force
     [void][IO.Directory]::CreateDirectory($stageFull)
     Expand-LauncherUpdate $zip $stageFull
-    $backup=$root+'.previous-v'+$plan.PreviousVersion+'-'+[guid]::NewGuid().ToString('N').Substring(0,8)
-    # Both moves stay within the same, checked parent directory and volume.
-    if((Split-Path -Parent $backup) -cne (Split-Path -Parent $root) -or (Test-Path -LiteralPath $backup)){throw 'Ungültiger Sicherungsordner.'}
-    Move-Item -LiteralPath $root -Destination $backup -ErrorAction Stop;$moved=$true
-    Move-Item -LiteralPath $stageFull -Destination $root -ErrorAction Stop;$installed=$true
+    $state=Get-LauncherUpdateState
+    $backup=Join-Path $state 'backup'
+    Install-LauncherUpdateFiles $root $stageFull $backup
     $result=@{Version=$plan.Version;Backup=$backup;Utc=[DateTime]::UtcNow.ToString('o')}
-    $state=Join-Path $env:LOCALAPPDATA 'TF3MP\Updates'
-    [void][IO.Directory]::CreateDirectory($state)
     $result|ConvertTo-Json|Set-Content -LiteralPath (Join-Path $state 'last-update.json') -Encoding UTF8
     [IO.File]::WriteAllText((Join-Path $job 'completed.txt'),'ok')
     if(-not $NoRestart){
@@ -48,9 +44,6 @@ try{
     try{Remove-LauncherUpdateWork $root $job}catch{[IO.File]::WriteAllText((Join-Path $job 'cleanup.txt'),$_.Exception.Message)}
 }catch{
     $problem=$_.Exception.Message
-    if($moved -and -not $installed -and -not (Test-Path -LiteralPath $root)){
-        try{[IO.Directory]::Move($backup,$root)}catch{$problem+=' Die Sicherung liegt unter '+$backup}
-    }
     if(Test-Path -LiteralPath $Directory){[IO.File]::WriteAllText((Join-Path $Directory 'error.txt'),$problem)}
     if(-not $NoRestart){
         Add-Type -AssemblyName System.Windows.Forms
