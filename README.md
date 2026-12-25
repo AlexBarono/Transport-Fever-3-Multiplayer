@@ -15,7 +15,7 @@ Aktueller Stand: **Probe v73 / DLL v16** · **Version 0.72.1** · [Windows-Paket
 
 | Bereich | Implementiert | Grenze |
 | --- | --- | --- |
-| Gemeinsamer Start | Einladungen, lokale Freundeliste, Spielstandübertragung, Versionsprüfung und automatisches Laden über Steam | Für direktes Internet muss der Gastgeber erreichbar sein. Spielstände werden unverschlüsselt übertragen. |
+| Gemeinsamer Start | Einladungen, lokale Freundeliste, Spielstandübertragung, Versionsprüfung und automatisches Laden über Steam | Für direktes Internet muss der Gastgeber erreichbar sein. Bis v73 werden Spielstände unverschlüsselt übertragen; ab dem nächsten Release per TLS. |
 | Bauen | Straßen, Gleise, Brücken, Tunnel, Haltestellen, Bahnhöfe, Depots und Abriss | Unterschiedliche Straßenverläufe oder belegte Flächen können den Nachbau verhindern. |
 | Betrieb | Linien bearbeiten, Fahrzeuge kaufen, erneuern und zuweisen | Fehlende Haltestellen können abhängige Linien oder Zuweisungen blockieren. |
 | Spielzeit und Firma | Pause, 1×, 2×, 4×, Menüpausen, Firmenname, Kredite, Subventionen und Geldabgleich | Das tatsächliche Tempo hängt von beiden PCs ab. Kontostände können zeitweise abweichen. |
