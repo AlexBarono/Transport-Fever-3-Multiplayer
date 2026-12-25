@@ -14,3 +14,6 @@ release/
 *.dmp
 *.obj
 *.pdb
+
+# Wrangler local cache (contains account data)
+.wrangler/

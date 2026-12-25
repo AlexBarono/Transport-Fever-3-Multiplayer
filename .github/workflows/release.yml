@@ -46,6 +46,9 @@ jobs:
           ./tests/run_friends.ps1
           ./tests/run_friends_ui.ps1
           ./tests/run_launcher_view.ps1
+          ./tests/run_log_report.ps1
+          node server/log-intake/worker.test.mjs
+          if($LASTEXITCODE -ne 0){throw 'Log intake tests failed.'}
       - name: Build bridge
         run: |
           cmd /c native\alut_proxy\build.bat
@@ -59,9 +62,10 @@ jobs:
           $checked=Get-LauncherUpdateArchive $package.Path ($package.ProbeVersion-1) $package.ProbeVersion
           Copy-Item -LiteralPath ([IO.Path]::ChangeExtension($package.Path,'.update.json')) -Destination release/update.json
           $notes="Beide PCs brauchen v$($package.ProbeVersion). Spiel und Sitzung beenden und im Launcher nach Updates suchen. Gespeicherte Freunde bleiben im selben Windows-Konto erhalten."
-          if($package.ProbeVersion -eq 73){$notes="Die Mod übernimmt doppelseitige Haltestellen auch auf Straßen ohne Grundstückseintrag. Damit entfällt die Abfrage, die beim Bauen zum Absturz führen konnte. Der Launcher zeigt jetzt auch die Versionsnummer $($package.ReleaseVersion). $notes"}
+          $noteFile="docs/v$($package.ProbeVersion)-release.md"
+          if(Test-Path -LiteralPath $noteFile){$notes=[IO.File]::ReadAllText((Resolve-Path $noteFile).Path)}
           "TF3_RELEASE_VERSION=$($package.ReleaseVersion)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          $notes | Set-Content -LiteralPath release/release-notes.txt -Encoding UTF8
+          [IO.File]::WriteAllText((Join-Path $PWD.Path 'release\release-notes.txt'),$notes)
       - name: Publish complete release
         if: github.event_name == 'push'
         env:

@@ -6,8 +6,8 @@ $Card=[Drawing.ColorTranslator]::FromHtml('#1D2836');$TextColor=[Drawing.ColorTr
 $Muted=[Drawing.ColorTranslator]::FromHtml('#AFBDCF');$Accent=[Drawing.ColorTranslator]::FromHtml('#60CDFF')
 $script:launcherPage='session';$script:layoutBusy=$false
 $form=New-Object Windows.Forms.Form
-$componentVersions='Probe v73 / Bridge v16'
-$releaseVersion='0.72.1'
+$componentVersions='Probe v74 / Bridge v17'
+$releaseVersion='0.73.0'
 $displayVersion="v$(Get-LauncherPackageVersion $Root) ($releaseVersion)"
 $form.Text="Transport Fever 3 | Multiplayer $displayVersion"
 $area=Get-LauncherWorkingArea
@@ -157,7 +157,10 @@ $recover=New-Button $sessionBody 'Neu abgleichen' 0 708 206 36
 $check=New-Button $sessionBody 'Details prüfen' ($bodyWidth-300) 708 144 36;$check.Anchor='Top, Right'
 $remove=New-Button $sessionBody 'Mod entfernen' ($bodyWidth-144) 708 144 36;$remove.Anchor='Top, Right'
 $issueLabel=New-Label $sessionBody '' 0 758 $bodyWidth 24 9 ([Drawing.ColorTranslator]::FromHtml('#FFCA80'));Stretch-Row $issueLabel
-New-Label $sessionBody 'Sitzung & Protokoll' 0 792 620 28 13|Out-Null
+New-Label $sessionBody 'Sitzung & Protokoll' 0 792 250 28 13|Out-Null
+$reportConsent=New-Object Windows.Forms.CheckBox;$reportConsent.Text='Fehlerberichte senden';$reportConsent.SetBounds(262,794,($bodyWidth-262),26);$reportConsent.ForeColor=$Muted;$reportConsent.Anchor='Top, Left, Right'
+$reportConsent.Visible=[bool]$script:LogReportUrl;$reportConsent.Checked=[bool](Get-LogReportConsent);$sessionBody.Controls.Add($reportConsent)
+$reportConsent.Add_Click({Set-LogReportConsent $reportConsent.Checked})
 $out=New-Object Windows.Forms.TextBox;$out.SetBounds(0,832,$bodyWidth,148);$out.Anchor='Top, Bottom, Left, Right'
 $out.Multiline=$true;$out.ReadOnly=$true;$out.ScrollBars='Vertical';$out.BorderStyle='FixedSingle'
 $out.BackColor=$Card;$out.ForeColor=$Muted;$out.Font=New-Object Drawing.Font('Consolas',9);$sessionBody.Controls.Add($out)

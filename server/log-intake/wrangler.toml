@@ -1,0 +1,17 @@
+name = "tf3mp-logs"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+REPO = "Killercatreal/TF3MP-Logs"
+
+# Hoechstens 5 Berichte je Minute und Absender (ab Wrangler 4.36).
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 5
+  period = 60

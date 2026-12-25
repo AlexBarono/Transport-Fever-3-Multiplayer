@@ -27,6 +27,7 @@ $ModName = 'mp_probe'
 . (Join-Path $Root 'tools\internet.ps1')
 . (Join-Path $Root 'tools\internet-view.ps1')
 . (Join-Path $Root 'tools\internet-diagnostics.ps1')
+. (Join-Path $Root 'tools\log-report.ps1')
 . (Join-Path $Root 'tools\update.ps1')
 . (Join-Path $Root 'tools\update-view.ps1')
 . (Join-Path $Root 'tools\friends.ps1')
@@ -1049,6 +1050,7 @@ $timer.Add_Tick({
     Update-LauncherUpdateJob
     if($script:updateBusy){return}
 	Update-InternetDiagnostics
+	if(-not $Preview -and $script:LogReportUrl){Update-LogReport $gameBox.Text.Trim() $steam $releaseVersion (Test-GameRunning)}
 	if($script:liveBusy -or $script:transferBusy -or $script:lobbyPreparing){return}
 	try {Update-LauncherLobby} catch {Write-LauncherLog "Sitzungssteuerung: $($_.Exception.Message)"}
 	if(([DateTime]::UtcNow-$script:lastStatusUpdate).TotalSeconds -lt 2){return}
@@ -1111,6 +1113,12 @@ $form.Add_Shown({
     if($Preview){return}
     Write-LauncherLog "Launcher gestartet ($(Split-Path -Leaf $Root))"
     $timer.Start()
+    if($script:LogReportUrl -and $null -eq (Get-LogReportConsent)){
+        $question="Darf der Launcher nach jeder Mehrspieler-Runde einen Fehlerbericht an die Entwickler senden?`r`n`r`nEnthalten sind Spiel-, Bridge-, Launcher- und Verbindungsprotokolle. Windows-Name, PC-Name, IP-Adressen, Steam-ID und Einladungen werden vorher entfernt. Spielstandnamen und eingegebener Text können enthalten bleiben.`r`n`r`nDie Entscheidung lässt sich unter 'Sitzung & Protokoll' ändern."
+        $agreed=[System.Windows.Forms.MessageBox]::Show($question,'Fehlerberichte','YesNo','Question','Button2') -eq 'Yes'
+        Set-LogReportConsent $agreed
+        $reportConsent.Checked=$agreed
+    }
     if(Test-Path -LiteralPath (Join-Path $Root 'package-manifest.json')){Start-LauncherUpdateCheck -Background}
 })
 # v34: das normale X schließt den Launcher immer, auch während einer Übertragung. Laufende Schritte

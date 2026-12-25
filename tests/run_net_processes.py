@@ -12,6 +12,7 @@ import tempfile
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
+BRIDGE_VERSION = (ROOT / "native/alut_proxy/proxy.h").read_text(encoding="utf-8").split('#define PROXY_VERSION "')[1].split('"')[0]
 
 
 def worker(pipe, folder, role, port):
@@ -99,7 +100,7 @@ def run():
         hs, cs = rpc(host, "status"), rpc(client, "status")
         assert hs["pid"] != cs["pid"]
         assert hs["ready"] == cs["ready"] == hs["peer_ready"] == cs["peer_ready"] == "1"
-        assert hs["version"] == cs["version"] == "16"
+        assert hs["version"] == cs["version"] == BRIDGE_VERSION
         # More than eight independent state keys must leave room for the work receipt.
         for i in range(10):
             assert rpc(host, "feed", f"net state key{i} value={i}".encode())
