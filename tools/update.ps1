@@ -2,6 +2,9 @@
 # clients need neither Git, an API token nor a GitHub account.
 $script:LauncherUpdateRepository='AlexBarono/Transport-Fever-3-Multiplayer'
 
+# Arbeitsordner und Sicherung liegen im Benutzerprofil, neben dem Paketordner entsteht nichts.
+function Get-LauncherUpdateState { return [IO.Path]::GetFullPath((Join-Path $env:LOCALAPPDATA 'TF3MP\Updates')) }
+
 function Get-LauncherPackageVersion([string]$Root) {
     $path=Join-Path $Root 'mods\mp_probe\content\mp_probe\main.script.lua'
     $match=[regex]::Match([IO.File]::ReadAllText($path),'(?m)^\s*main\.PROBE_VERSION\s*=\s*(\d+)\b')
@@ -185,8 +188,9 @@ function Expand-LauncherUpdate([string]$ZipPath,[string]$Destination) {
 function Prepare-LauncherUpdate([string]$Root,$Update=$null,[string]$ZipPath='',[string]$WorkDirectory='') {
     $target=Assert-LauncherUpdateRoot $Root
     $current=Get-LauncherPackageVersion $target
-    $job=if($WorkDirectory){[IO.Path]::GetFullPath($WorkDirectory)}else{Join-Path (Split-Path -Parent $target) ('.tf3mp-update-'+[guid]::NewGuid().ToString('N'))}
-    if((Split-Path -Parent $job) -cne (Split-Path -Parent $target) -or (Split-Path -Leaf $job) -notmatch '^\.tf3mp-update-[0-9a-f]{32}$' -or (Test-Path -LiteralPath $job)){
+    $state=Get-LauncherUpdateState
+    $job=if($WorkDirectory){[IO.Path]::GetFullPath($WorkDirectory)}else{Join-Path $state ('.tf3mp-update-'+[guid]::NewGuid().ToString('N'))}
+    if((Split-Path -Parent $job) -ne $state -or (Split-Path -Leaf $job) -notmatch '^\.tf3mp-update-[0-9a-f]{32}$' -or (Test-Path -LiteralPath $job)){
         throw 'Ungültiger oder bereits vorhandener Update-Arbeitsordner.'
     }
     [void][IO.Directory]::CreateDirectory($job)
@@ -211,9 +215,8 @@ function Prepare-LauncherUpdate([string]$Root,$Update=$null,[string]$ZipPath='',
 }
 
 function Remove-LauncherUpdateWork([string]$Root,[string]$Directory) {
-    $target=[IO.Path]::GetFullPath($Root).TrimEnd('\')
     $job=[IO.Path]::GetFullPath($Directory).TrimEnd('\')
-    if((Split-Path -Parent $job) -cne (Split-Path -Parent $target) -or (Split-Path -Leaf $job) -notmatch '^\.tf3mp-update-[0-9a-f]{32}$'){
+    if((Split-Path -Parent $job) -ne (Get-LauncherUpdateState) -or (Split-Path -Leaf $job) -notmatch '^\.tf3mp-update-[0-9a-f]{32}$'){
         throw 'Der Update-Arbeitsordner liegt außerhalb des vorgesehenen Bereichs.'
     }
     if(Test-Path -LiteralPath $job){
@@ -221,6 +224,53 @@ function Remove-LauncherUpdateWork([string]$Root,[string]$Directory) {
         $linked=Get-ChildItem -LiteralPath $job -Recurse -Force | Where-Object {Test-UpdateLink $_} | Select-Object -First 1
         if($linked){throw 'Verknüpften Inhalt im Updateordner nicht entfernen.'}
         Remove-Item -LiteralPath $job -Recurse -Force
+    }
+}
+
+function Copy-LauncherUpdateFile([string]$Source,[string]$Target) {
+    [void][IO.Directory]::CreateDirectory((Split-Path -Parent $Target))
+    Copy-Item -LiteralPath $Source -Destination $Target -Force -ErrorAction Stop
+}
+
+function Get-LauncherUpdateFiles([string]$Directory) {
+    $prefix=[IO.Path]::GetFullPath($Directory).TrimEnd('\')+'\'
+    $items=@(Get-ChildItem -LiteralPath $Directory -Recurse -Force -ErrorAction Stop)
+    if($items | Where-Object {Test-UpdateLink $_} | Select-Object -First 1){throw 'Verknüpfter Inhalt im Paketordner oder Update.'}
+    return @($items | Where-Object {-not $_.PSIsContainer} | ForEach-Object {$_.FullName.Substring($prefix.Length)})
+}
+
+# Ersetzt die Paketdateien im vorhandenen Ordner. Eigene Dateien bleiben liegen. Der alte Stand steht
+# vorher vollständig in $Backup und wird bei einem Fehler zurückgeschrieben.
+function Install-LauncherUpdateFiles([string]$Root,[string]$Stage,[string]$Backup) {
+    $old=@(Get-LauncherUpdateFiles $Root)
+    $new=@(Get-LauncherUpdateFiles $Stage)
+    if(Test-Path -LiteralPath $Backup){
+        [void](Get-LauncherUpdateFiles $Backup)
+        Remove-Item -LiteralPath $Backup -Recurse -Force
+    }
+    foreach($name in $old){Copy-LauncherUpdateFile (Join-Path $Root $name) (Join-Path $Backup $name)}
+    # Dateien, die zum alten Paket gehörten und im neuen fehlen.
+    $obsolete=@()
+    $inventory=Join-Path $Root 'package-manifest.json'
+    if(Test-Path -LiteralPath $inventory){
+        $listed=@((Get-Content -LiteralPath $inventory -Raw -Encoding UTF8 | ConvertFrom-Json).files | ForEach-Object {([string]$_.path).Replace('/','\')})
+        $obsolete=@($old | Where-Object {$listed -contains $_ -and $new -notcontains $_})
+    }
+    try{
+        foreach($name in $new){Copy-LauncherUpdateFile (Join-Path $Stage $name) (Join-Path $Root $name)}
+        foreach($name in $obsolete){Remove-Item -LiteralPath (Join-Path $Root $name) -Force -ErrorAction Stop}
+    }catch{
+        $problem=$_.Exception.Message
+        try{
+            foreach($name in $new){if($old -notcontains $name){Remove-Item -LiteralPath (Join-Path $Root $name) -Force -ErrorAction SilentlyContinue}}
+            foreach($name in $old){
+                $target=Join-Path $Root $name;$saved=Join-Path $Backup $name
+                if(-not (Test-Path -LiteralPath $target) -or (Get-FileHash -LiteralPath $target).Hash -ne (Get-FileHash -LiteralPath $saved).Hash){
+                    Copy-Item -LiteralPath $saved -Destination $target -Force -ErrorAction Stop
+                }
+            }
+        }catch{throw "$problem Der alte Stand liegt unter $Backup"}
+        throw $problem
     }
 }
 

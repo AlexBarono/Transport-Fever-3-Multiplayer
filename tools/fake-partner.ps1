@@ -276,6 +276,8 @@ while ((Now) -lt $deadline -and -not $replayFailure) {
 	if ($peer -and $now - $lastHello -ge 2) {
 		$lastHello = $now
 		Send-Text "TF3MP/1 HELLO host pid=$PID seq=$hb proto=2 session=fh$PID"
+		# The game stays paused until the other one reports that it has loaded.
+		Send-Text 'TF3MP/1 STATE load ready=1'
 	}
 	if ($peer -and $hostReg -and $now - $lastSend -ge 1) {
 		$lastSend = $now

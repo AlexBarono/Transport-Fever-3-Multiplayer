@@ -353,7 +353,12 @@ local function record(env, id, kind)
 		local out = { ref = named_ref(env, id, kind), config = vehicle_config(env, v.transportVehicleConfig),
 			name = name_of(env, id), userStopped = v.userStopped, autoDeparture = v.autoDeparture,
 			stopIndex = v.stopIndex }
-		if v.depot and v.depot >= 0 then out.depot = child_ref(env, v.depot, "depot") end
+		-- A vehicle keeps the number of its depot after that depot is gone; the game then answers
+		-- -1 for the building, and reading that fails ("Invalid entity").
+		if v.depot and v.depot >= 0 then
+			local ok, parent = pcall(env.api.engine.system.streetConnectorSystem.getConstructionEntityForDepot, v.depot)
+			if not (ok and type(parent) == "number" and parent < 0) then out.depot = child_ref(env, v.depot, "depot") end
+		end
 		if v.line and v.line >= 0 then out.line = named_ref(env, v.line, "line") end
 		-- v32: where the vehicle is going and which way a train runs, for the depot and reverse
 		-- commands (actions.vehicle_events).

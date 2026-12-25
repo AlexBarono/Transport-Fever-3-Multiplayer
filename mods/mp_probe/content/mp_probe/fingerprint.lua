@@ -8,8 +8,10 @@ local fingerprint = { VERSION = 1, QUANTUM = 0.001, MAX_RECORDS = 100000,
 		position = "hpos", cargo = "hcargo", town = "htown" } }
 local MOVING = { position = true, cargo = true, town = true }
 
-local function finite(n)
-	assert(type(n) == "number" and n == n and math.abs(n) < math.huge, "non-finite fingerprint number")
+local function finite(n, what)
+	if not (type(n) == "number" and n == n and math.abs(n) < math.huge) then
+		error("non-finite fingerprint number: " .. type(n) .. " " .. tostring(n) .. (what and " (" .. what .. ")" or ""))
+	end
 	return n
 end
 
@@ -238,7 +240,7 @@ function fingerprint.describe(kind, n)
 	elseif kind == "cargo" then
 		if n.scope == "coverage" then return "cargo coverage: " .. n.method end
 		if n.scope == "vehicle" then return n.vehicle.name .. " cargo " .. part(n.counts) end
-		return n.cargoType .. " source " .. part(n.source) .. " target " .. part(n.target)
+		return n.cargoType .. " x" .. tostring(n.count or 1) .. " source " .. part(n.source) .. " target " .. part(n.target)
 	elseif kind == "town" then
 		return string.format("%s at %s population/capacity %s sizes %s stocks %s", n.name, v3(n.position),
 			part(n.usage), part(n.sizeFactors), part(n.stock))
@@ -303,15 +305,19 @@ end
 -- The engine has no paged entity enumeration or historical component reads. Capture a bounded
 -- immutable sample on one simulation tick, then hash that data over later updates. A category
 -- exceeding any limit stays unknown; partial sets are never published as a world digest.
--- v33: budgets allow a medium map (about 200 vehicles, 2000 cargo items) at most one short hitch
--- per checkpoint (once a minute of game time); 'world scan' in the log shows the real times.
-fingerprint.CAPTURE_MAX_MS = 80
-fingerprint.CATEGORY_MAX_MS = 30
-fingerprint.CAPTURE_MAX_CALLS = 16000
-fingerprint.CATEGORY_MAX_CALLS = 6000
+-- v79: the budgets are only a ceiling; what is read costs what it costs. With 80 ms in total each
+-- category got about 11 ms, less than lines and roads need, so they were never compared. A grown
+-- map may cause one short hitch per checkpoint (once a minute of game time); 'world scan' in the log shows the real times.
+fingerprint.COMPONENTS = { "NAME", "COLOR", "PLAYER_OWNED", "CONSTRUCTION", "LINE", "TRANSPORT_VEHICLE",
+	"BASE_EDGE", "STATION", "STATION_GROUP", "EDGE_OBJECT", "CARRIAGE_LIST", "CARRIAGE", "SIM_CARGO",
+	"SIM_ENTITY_AT_VEHICLE", "BOUNDING_VOLUME", "TOWN" }
+fingerprint.CAPTURE_MAX_MS = 400
+fingerprint.CATEGORY_MAX_MS = 150
+fingerprint.CAPTURE_MAX_CALLS = 200000
+fingerprint.CATEGORY_MAX_CALLS = 80000
 fingerprint.STATIC_MAX_RECORDS = 1024
 fingerprint.VEHICLE_MAX_RECORDS = 2048
-fingerprint.CARGO_MAX_RECORDS = 4096
+fingerprint.CARGO_MAX_RECORDS = 32768
 fingerprint.TOWN_MAX_RECORDS = 256
 fingerprint.HASH_MAX_MS = 4
 fingerprint.HASH_BYTES_PER_STEP = 65536
@@ -334,8 +340,8 @@ local function measured(fn)
 	return fn and fn() * 1000 or 0
 end
 
-local function integer(n)
-	finite(n)
+local function integer(n, what)
+	finite(n, what)
 	assert(n == math.floor(n) and math.abs(n) <= 9007199254740991, "integer world value unreadable")
 	return n
 end
@@ -407,7 +413,19 @@ function fingerprint.begin(env, gt)
 	local function get_component(id, kind)
 		local row = components[id]; if not row then row = {}; components[id] = row end
 		local c = row[kind]
-		if c == nil then c = call(engine.getComponent, id, kind); row[kind] = c or absent end
+		if c == nil then
+			local ok, v = pcall(call, engine.getComponent, id, kind)
+			if not ok then
+				-- The engine names neither the entity nor the component ("Invalid entity").
+				if tostring(v):find("budget", 1, true) then error(v, 0) end
+				local label = tostring(kind)
+				for _, name in ipairs(fingerprint.COMPONENTS) do
+					if ct[name] == kind then label = name; break end
+				end
+				error("read " .. label .. " of " .. tostring(id) .. ": " .. tostring(v):match("^[^\r\n]*"), 0)
+			end
+			c = v; row[kind] = c or absent
+		end
 		return c ~= absent and c or nil
 	end
 	local function component(id, name, optional)
@@ -444,7 +462,10 @@ function fingerprint.begin(env, gt)
 					for i = 1, #list do
 						guard(); visited = visited + 1
 						assert(visited <= fingerprint.CATEGORY_MAX_CALLS, "checkpoint cargo index limit")
-						local id = integer(list[i])
+						-- TF3 lists cargo waiting at a stock as {time, entity} pairs, not bare entities.
+						local entry = list[i]
+						if type(entry) == "table" then entry = entry[2] end
+						local id = integer(entry, "cargo entity")
 						if not seen[id] then
 							seen[id] = true
 							if component(id, "SIM_CARGO", true) then source[#source + 1] = id end
@@ -505,7 +526,7 @@ function fingerprint.begin(env, gt)
 	end
 	local cargo_names, entity_refs = {}, {}
 	local function cargo_name(id)
-		id = integer(id)
+		id = integer(id, "cargo type")
 		if cargo_names[id] then return cargo_names[id] end
 		local name = call(env.api.res.cargoTypeRep.getName, id)
 		assert(type(name) == "string" and #name > 0, "cargo resource unreadable")
@@ -519,12 +540,12 @@ function fingerprint.begin(env, gt)
 	end
 	local function vehicle_ref(id)
 		local v = component(id, "TRANSPORT_VEHICLE")
-		local out = { name = name_of(id), carrier = integer(v.carrier) }
+		local out = { name = name_of(id), carrier = integer(v.carrier, "carrier") }
 		if v.line and v.line >= 0 then out.line = name_of(v.line) end
 		return out
 	end
 	local function entity_ref(id, label)
-		integer(id)
+		integer(id, label)
 		if id < 0 then return { missing = true } end
 		if entity_refs[id] then return entity_refs[id] end
 		local ok, at = pcall(function()
@@ -566,10 +587,11 @@ function fingerprint.begin(env, gt)
 		category_calls = job.stats.calls
 		category = { kind = kind, field = fingerprint.FIELDS[kind], records = {}, hashes = {}, cursor = 1 }
 		local ok, err = pcall(function() guard(); fn(); guard() end)
+		if clock then job.stats["ms_" .. category.field] = math.floor(measured(clock) - category_started) end
 		if ok then job.categories[#job.categories + 1] = category
 		else
 			job.failed[#job.failed + 1] = category.field
-			job.stats[category.field] = tostring(err):sub(1, 120)
+			job.stats[category.field] = tostring(err):match("^[^\r\n]*"):sub(1, 240)
 			if tostring(err):find("limit", 1, true) or tostring(err):find("budget", 1, true) then job.stats.limited = job.stats.limited + 1 end
 		end
 	end
@@ -655,8 +677,8 @@ function fingerprint.begin(env, gt)
 			local base = zero_ok and zero ~= nil and 0 or 1
 			local function add(k, n)
 				count = count + 1; assert(count <= 256, "cargo type limit")
-				assert(integer(n) >= 0, "cargo quantity unreadable")
-				if n > 0 then out[cargo_name(integer(k) - base)] = n end
+				assert(integer(n, "cargo count") >= 0, "cargo quantity unreadable")
+				if n > 0 then out[cargo_name(integer(k, "cargo index") - base)] = n end
 			end
 			if type(counts) == "userdata" then
 				assert(#counts <= 256, "cargo type limit")
@@ -665,15 +687,27 @@ function fingerprint.begin(env, gt)
 			end
 			append({ scope = "vehicle", vehicle = vehicle_ref(id), counts = out })
 		end
+		-- A grown map has thousands of single pieces of freight, so equal ones are counted
+		-- together: same cargo, source, target and vehicle. The summed times keep them strict.
+		-- The group key uses this game's own entity numbers; they never reach the digest.
+		local groups, order = {}, {}
 		for _, id in ipairs(ids("SIM_CARGO", fingerprint.CARGO_MAX_RECORDS, false)) do
 			local c = component(id, "SIM_CARGO")
-			local r = { scope = "freight", cargoType = cargo_name(c.cargoType), source = entity_ref(c.sourceEntity, "source"),
-				target = entity_ref(c.targetOrPickupEntity, "target"), startTime = cargo_time(c.startTime, "startTime"),
-				pickupTime = cargo_time(c.pickupTime, "pickupTime") }
 			local on_vehicle = component(id, "SIM_ENTITY_AT_VEHICLE", true)
-			if on_vehicle then r.vehicle = vehicle_ref(on_vehicle.vehicle) end
-			append(r)
+			local key = string.format("%s:%s:%s:%s", tostring(c.cargoType), tostring(c.sourceEntity),
+				tostring(c.targetOrPickupEntity), tostring(on_vehicle and on_vehicle.vehicle))
+			local r = groups[key]
+			if not r then
+				r = { scope = "freight", cargoType = cargo_name(c.cargoType), source = entity_ref(c.sourceEntity, "source"),
+					target = entity_ref(c.targetOrPickupEntity, "target"), count = 0, startTime = 0, pickupTime = 0 }
+				if on_vehicle then r.vehicle = vehicle_ref(on_vehicle.vehicle) end
+				groups[key], order[#order + 1] = r, r
+			end
+			r.count = r.count + 1
+			r.startTime = r.startTime + cargo_time(c.startTime, "startTime")
+			r.pickupTime = r.pickupTime + cargo_time(c.pickupTime, "pickupTime")
 		end
+		for _, r in ipairs(order) do append(r) end
 		if job.stats.cargo_scope then append({ scope = "coverage", method = job.stats.cargo_scope }) end
 	end)
 	capture("town", function()

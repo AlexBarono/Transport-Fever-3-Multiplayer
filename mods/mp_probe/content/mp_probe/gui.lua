@@ -126,6 +126,21 @@ function gui.update(env, gui_state)
 	end
 end
 
+--- Paused after loading until the other game has loaded too. The DLL passes states only between
+-- two loaded games, so the other's "load" state proves it. "both" is kept in the DLL (cleared by an
+-- in-game resync, not by a lost partner).
+function gui.load_hold(getenv)
+	local own = sync.decode(getenv("TF3MP_OWN_LOAD"))
+	if own and own.both == 1 then return false end
+	local peer = sync.decode(getenv("TF3MP_PEER_LOAD"))
+	if peer and peer.ready == 1 then
+		logger.info("net state load ready=1 both=1")
+		return false
+	end
+	if not (own and own.ready == 1) then logger.info("net state load ready=1") end
+	return true
+end
+
 function gui.step(env, g, now)
 	local getenv = env.os and env.os.getenv
 	local restore = getenv and sync.decode(getenv("TF3MP_OWN_GUI"))
@@ -172,7 +187,8 @@ function gui.step(env, g, now)
 	local at = clock and tonumber(clock.at)
 	local holding = clock and ((clock.phase == "failed" and at and at > 0) or tonumber(clock.hold) == 1 or
 		(at and at > 0 and gt >= at and clock.phase ~= "idle"))
-	holding = holding or menu_hold
+	local load_hold = ordered and gui.load_hold(getenv)
+	holding = holding or menu_hold or load_hold
 	g.progress = g.progress or {}
 	local measured, elapsed = sync.progress_step(g.progress, now, gt, speed,
 		holding or (clock_ui and clock_ui.hold == 1))
@@ -206,7 +222,8 @@ function gui.step(env, g, now)
 					run = requested
 				end
 			end
-			logger.info("sync automatic pause: " .. (menu_hold and "a player is in the game menu" or "common action"))
+			logger.info("sync automatic pause: " .. (load_hold and "warte, bis beide Spiele geladen haben" or
+				menu_hold and "a player is in the game menu" or "common action"))
 			logger.info("net state clockui hold=1 run=" .. tostring(run))
 		end
 		if speed ~= 0 then sync.set_speed(env, 0) end
