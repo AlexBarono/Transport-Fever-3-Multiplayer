@@ -13,7 +13,7 @@ function New-TestTunnel {
     return $t
 }
 function Force-Poll { if($script:internetProtocolState){$script:internetProtocolState.CheckedAt=[datetime]::MinValue} }
-$fixture=Join-Path $env:TEMP ('tf3mp-protocol-launcher-'+[guid]::NewGuid().ToString('N'))
+$fixture=Join-Path ([IO.Path]::GetFullPath($env:TEMP)) ('tf3mp-protocol-launcher-'+[guid]::NewGuid().ToString('N'))
 $originalLocal=$env:LOCALAPPDATA
 try {
     $env:LOCALAPPDATA=$fixture

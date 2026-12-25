@@ -8,7 +8,7 @@ function Check($ok, $message) { if (-not $ok) { throw $message }; $script:passed
 function Contents($path) { if (Test-Path -LiteralPath $path) { [IO.File]::ReadAllText($path) } else { '' } }
 function Write-LauncherLog([string]$text) { $script:notices.Add($text) }
 $script:notices = [Collections.Generic.List[string]]::new()
-$testDir = Join-Path $env:TEMP ('tf3mp-protocol-session-' + [Guid]::NewGuid().ToString('N'))
+$testDir = Join-Path ([IO.Path]::GetFullPath($env:TEMP)) ('tf3mp-protocol-session-' + [Guid]::NewGuid().ToString('N'))
 $originalLocal = $env:LOCALAPPDATA
 $client = $null; $game = $null; $script:internetTunnel = $null
 $clock = [Diagnostics.Stopwatch]::StartNew()

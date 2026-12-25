@@ -24,7 +24,7 @@ function Contents($path) {
     $reader=[IO.StreamReader]::new($file)
     try {$reader.ReadToEnd()} finally {$reader.Dispose()}
 }
-$testDir=Join-Path $env:TEMP ('tf3mp-log-test-'+[Guid]::NewGuid().ToString('N'))
+$testDir=Join-Path ([IO.Path]::GetFullPath($env:TEMP)) ('tf3mp-log-test-'+[Guid]::NewGuid().ToString('N'))
 [IO.Directory]::CreateDirectory($testDir) | Out-Null
 $hostTunnel=$null;$clientTunnel=$null;$manual=$null;$game=$null;$udp=$null
 try {
