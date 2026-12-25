@@ -1,129 +1,68 @@
-# Transport Fever 3 Multiplayer-Mod: Machbarkeit und Umsetzungsplan
+# Projektplan und Aufbau
 
-**Historischer Forschungsplan, Stand v31 vom 8. Oktober 2026.** Die damaligen Prioritäten und Zeitabschätzungen bleiben als Entwicklungsnachweis erhalten. Aktuelle Bedienung und Paketversion: [Projekt-README](../README.md). Neuere Befunde und Prüfpläne: [Dokumentationsindex](README.md).
+**v73 (0.72.1) · Bridge v16 · 25. Dezember 2026**
 
-**Aktuelle Entwicklungsplanung:** [Roadmap ab v64, Stand 22. Oktober 2026](roadmap.md).
+Das erste Ziel ist eine verlässliche Sitzung für zwei Windows-PCs mit einer gemeinsamen Firma. Wer spielen möchte, findet die [Anleitung und Funktionsübersicht](../README.md) im Hauptverzeichnis. Die [Roadmap](roadmap.md) enthält die offenen Aufgaben mit Prüfkriterien. Der [Forschungsplan von v31](plan-v31.md) erklärt die frühen Entwurfsentscheidungen.
 
-Stand der Aufgaben: 8. Oktober 2026. Die ursprüngliche Machbarkeitsrecherche weiter unten stammt vom 6. Oktober.
+## So läuft eine Sitzung ab
 
-## 1. Kurzfazit
-
-**Machbar, aber nur auf PC und nur mit einer nativen Komponente (DLL/Shared Library), nicht als reiner Lua-Mod.** Es ist ein großes Projekt (realistisch mehrere Monate Freizeitarbeit bis zu einer stabilen Alpha für 2 Spieler). Konsolen sind ausgeschlossen.
-
-Begründung in einem Satz: TF3 hat keinen offiziellen Multiplayer, die Lua-Skripte laufen in einer Sandbox ohne Netzwerkzugriff, aber für Transport Fever 2 gibt es bereits einen funktionierenden Open-Source-Ansatz (Lockstep über Command-Hooks + Lua), der sich als Vorlage eignet.
-
-## 2. Belege
-
-| Fakt | Quelle |
-|---|---|
-| TF3 erschien am 29.09.2026 (PC, Linux, macOS, PS5, Xbox), Publisher Paradox, nur Einzelspieler | [Wikipedia](https://en.wikipedia.org/wiki/Transport_Fever_3) |
-| Urban Games: kein offizieller Multiplayer/Co-op, Fokus auf Einzelspieler, keine bestätigten Pläne | [transportfever3.net](https://transportfever3.net/en/guide/multiplayer-mod) (Fanseite, zitiert Entwickleraussage) |
-| Noch kein Community-Multiplayer-Mod für TF3 veröffentlicht | ebd. |
-| Modding: Curated Mods Program, plattformübergreifender In-Game-Mod-Hub (mod.io), Konsolen nur kuratierte Mods | [GamingOnLinux](https://www.gamingonlinux.com/2026/04/transport-fever-3-takes-modding-to-a-new-level-with-a-curated-mods-program/), [mod.io-Seite](https://mod.io/g/transportfever3/m/route-map) |
-| TF3-Skriptmods: Lua, `*.gs.lua` Game Scripts mit `data()`, `api.cmd.sendCommand`, Zustand über `state:get()/set()` | [tf3-mod-template](https://github.com/maxblan/tf3-mod-template) |
-| TF2-Multiplayer existiert als Community-Mod: Lockstep, Proxy-DLL (`alut.dll`), Command-Capture-Hooks, UDP-Hole-Punching-Lobby, Save-Transfer, Lua-Replikation; MIT-Lizenz; Alpha, nur mit 2 Spielern getestet, an genau einen TF2-Build gebunden | [silver2127/tpf2-multiplayer](https://github.com/silver2127/tpf2-multiplayer) |
-
-Hinweis: Mehrere TF3-"Wikis" im Netz sind SEO-Fanseiten. Die Aussagen zur Lua-Sandbox stammen von dort und müssen am echten Spiel geprüft werden (Phase 0).
-
-## 3. Warum ein reiner Lua-Mod nicht reicht
-
-- Die Lua-Umgebung ist sandboxed; Netzwerk (`socket`), Dateisystem-Schreibzugriff außerhalb vorgesehener Pfade oder externe Prozesse sind sehr wahrscheinlich nicht verfügbar.
-- Ohne Netzwerk können zwei Spielinstanzen nicht in Echtzeit Daten austauschen.
-- Lua bleibt trotzdem wichtig: Befehle ausführen (`api.cmd.sendCommand`), Spielzustand lesen, UI und Prüfsummen.
-
-Konsequenz: Architektur wie bei tpf2-multiplayer, also **native Komponente für Netzwerk und Hooks + Lua-Mod für Spiellogik**. Diese Mod kann nicht über den Konsolen-Mod-Hub verteilt werden und vermutlich auch nicht als kuratierter Mod, sondern nur als eigener Installer (GitHub/Nexus).
-
-## 4. Architektur (Zielbild)
-
-```
- Spieler A (Host)                         Spieler B
- ┌───────────────────────┐                ┌───────────────────────┐
- │ TF3                   │                │ TF3                   │
- │  ├ Lua Game Script ◄──┼─ Befehle ──────┼──► Lua Game Script     │
- │  │   (führt Befehle   │                │   (führt Befehle      │
- │  │    im selben Tick  │                │    im selben Tick     │
- │  │    aus, Checksum)  │                │    aus, Checksum)     │
- │  └ Native Hook-DLL ───┼──── UDP ───────┼── Native Hook-DLL     │
- │     (fängt Befehle ab,│  (Host = Relay)│                       │
- │      Tick-Sync, Lobby)│                │                       │
- └───────────────────────┘                └───────────────────────┘
+```mermaid
+flowchart LR
+  subgraph H["PC 1 · Gastgeber"]
+    LH["Launcher"] -->|Start| GH["TF3 mit Lua-Mod"]
+    GH <-->|Aktionen und Ergebnisse| BH["Bridge"]
+  end
+  subgraph M["PC 2 · Mitspieler"]
+    LM["Launcher"] -->|Start| GM["TF3 mit Lua-Mod"]
+    GM <-->|Aktionen und Ergebnisse| BM["Bridge"]
+  end
+  LH -->|Spielstand| LM
+  BH <-->|VPN oder Internet über die Launcher| BM
 ```
 
-- **Lockstep statt Zustandsreplikation:** Nur Spielerbefehle (Straße bauen, Linie anlegen, Fahrzeug kaufen) werden übertragen, nicht die Simulation. Jede Instanz simuliert selbst. Das ist bandbreitenarm, setzt aber voraus, dass die TF3-Simulation deterministisch ist.
-- **Start:** Host schickt seinen Spielstand an alle, alle laden denselben Stand.
-- **Tick-Synchronisation:** Befehle werden für einen zukünftigen Tick geplant (z. B. +N Ticks), alle Clients führen sie im selben Tick aus. Spielgeschwindigkeit/Pause wird vom Host gesteuert.
-- **Desync-Erkennung:** Regelmäßig Prüfsumme über Kernzustand (Geld, Fahrzeuganzahl, Positionen) vergleichen; bei Abweichung Resync durch erneuten Save-Transfer.
-- **Modi:** zuerst Co-op (eine gemeinsame Firma), später getrennte Firmen.
+1. **Verbinden.** Beide Launcher prüfen Spielversion, Multiplayer-Paket und zusätzliche Mods. Der Mitspieler empfängt den Spielstand des Gastgebers. Die Übertragung prüft die Datei vor dem Start.
+2. **Laden.** Die Launcher richten die Lua-Mod und die native Bridge ein und starten TF3 über Steam. Beide Spiele laden denselben Stand. Die Launcher bleiben geöffnet.
+3. **Aktionen übertragen.** Die Mod beobachtet zum Beispiel einen Straßenbau. Die Bridge überträgt den Auftrag, und der andere PC sucht die entsprechenden Straßenknoten in seiner eigenen Welt. Lokale Objektkennungen können sich unterscheiden.
+4. **Ergebnis prüfen.** Ein empfangener Auftrag kann beim Bauen scheitern. Die Mod wertet die Rückmeldung des Spiels aus. Bereits lokal ausgeführte Bauten dürfen nicht doppelt entstehen. Bestimmte Fahrzeugbefehle lassen sich vor der Ausführung zurückhalten und zeitlich koordinieren.
+5. **Abweichungen behandeln.** Beide Simulationen laufen eigenständig. Der Weltvergleich meldet Unterschiede. Nur der Gastgeber stößt bei Bedarf den Neuabgleich mit einem frischen Spielstand an.
 
-## 5. Umsetzungsplan
+## Wo ändere ich was?
 
-**Aktuelle Priorität (08.10.2026):** Bahnhöfe, Depots, Abriss, Fahrzeuge und Linien sind implementiert. Run30 hat alle 21 Aktionen einschließlich dreier Bahnhofserweiterungen und Linienumbenennung im Spiel bestätigt. v31 ergänzt Sitzungs-/Versions-/Mod-/Spielstandprüfung, detailliertere Weltprüfsummen und geführten Neuabgleich. Aktuelle Übergabe: [phase5-session-world.md](phase5-session-world.md).
+Die Lua-Dateien liegen unter [mods/mp_probe/content/mp_probe](../mods/mp_probe/content/mp_probe/). Die Tabelle nennt für jeden Bereich einen Einstieg und einen passenden Test.
 
-- [x] Bauaktionen, Bahnhofserweiterungen und Linienänderungen auf einem PC aufnehmen und vollständig nachbauen (v30, Nutzer und Log bestätigen Erfolg).
-- [x] Gemeinsamen Startstand, Spiel-/Paket-/Modversionen und übertragenen Spielstand prüfen (v31, offline geprüft).
-- [x] Gleiche Anzahlen mit verschiedenen Bau-, Linien- oder Fahrzeugdaten erkennen (v31, offline geprüft).
-- [x] Einen neuen gemeinsamen Spielstand zur Fehlerbehebung geführt teilen und Sitzung neu vorbereiten (v31, offline geprüft; Speichern/Laden im Spiel).
-- [ ] v31 auf zwei PCs im gemeinsamen VPN prüfen: Beitritt, beide Baurichtungen, Weltvergleich, kurze Unterbrechung und Neuabgleich.
-- [ ] Große Spielstände und große Bau-/Fahrzeugaktionen im Spiel auf Laufzeit und Grenzen prüfen.
-- [ ] Automatischen Resync mit Speichern/Laden ohne manuellen Neustart umsetzen.
-- [ ] Gastgeber-Reihenfolge für gleichzeitige Aktionen und tickgenaue Ausführung umsetzen; Determinismus im Zwei-PC-Lauf nachweisen.
+| Aufgabe | Code | Prüfung |
+| --- | --- | --- |
+| Fenster und Bedienung | [launcher.ps1](../launcher/launcher.ps1) steuert den Ablauf, [view.ps1](../launcher/view.ps1) baut das Fenster auf | [Layout und Skalierung](../tests/run_launcher_view.ps1) |
+| Freunde und Einladungen | [friends.ps1](../tools/friends.ps1), [internet.ps1](../tools/internet.ps1) | [Freunde](../tests/run_friends.ps1), [Internetstart](../tests/run_internet_launcher.ps1) |
+| Sitzung und Spielstand | [lobby.ps1](../tools/lobby.ps1), [session.ps1](../tools/session.ps1), [save-transfer.ps1](../tools/save-transfer.ps1) | [Kompatibilität](../tests/run_session.ps1), [Übertragung](../tests/run_save_transfer.ps1) |
+| Spielstart und Neuabgleich | [game-start.ps1](../tools/game-start.ps1), [game-autoload.lua](../tools/game-autoload.lua), [resync.ps1](../tools/resync.ps1) | [Spielstart](../tests/run_game_start.ps1) |
+| Kommunikation mit TF3 | [bridge.c](../native/alut_proxy/bridge.c), [net.c](../native/alut_proxy/net.c), [transport.lua](../mods/mp_probe/content/mp_probe/transport.lua) | [Netzwerk](../tests/run_net.py), [Übergabe](../tests/run_handover.lua) |
+| Bauauftrag nachspielen | [main.script.lua](../mods/mp_probe/content/mp_probe/main.script.lua), [world.lua](../mods/mp_probe/content/mp_probe/world.lua), [build.lua](../mods/mp_probe/content/mp_probe/build.lua) | [Straßenbau](../tests/run_build_regression.lua), [Haltestellen](../tests/run_street_stop.lua) |
+| Linien und Fahrzeuge | [actions.lua](../mods/mp_probe/content/mp_probe/actions.lua), [line_identity.lua](../mods/mp_probe/content/mp_probe/line_identity.lua) | [Linien](../tests/run_line_identity.lua), [Fahrzeugabläufe](../tests/run_vehicle_session.lua) |
+| Tempo und Reihenfolge | [sync.lua](../mods/mp_probe/content/mp_probe/sync.lua), [hold.lua](../mods/mp_probe/content/mp_probe/hold.lua), [timeline.lua](../mods/mp_probe/content/mp_probe/timeline.lua) | [Tempo](../tests/run_sync.lua), [Reihenfolge](../tests/run_timeline.lua) |
+| Konto und Weltvergleich | [economy.lua](../mods/mp_probe/content/mp_probe/economy.lua), [fingerprint.lua](../mods/mp_probe/content/mp_probe/fingerprint.lua) | [Kosten](../tests/run_vehicle_finance.lua), [Weltvergleich](../tests/run_fingerprint.lua) |
+| Pakete und Updates | [package.ps1](../tools/package.ps1), [update.ps1](../tools/update.ps1), [GitHub-Workflow](../.github/workflows/release.yml) | [Paketwechsel](../tests/run_update.ps1) |
 
-### Phase 0: Erkundung (2–4 Wochen)
-Ziel: Klären, ob die Annahmen für TF3 gelten. Entscheidet über Go/No-Go.
-1. tpf2-multiplayer komplett lesen und in TF2 ausprobieren (zeigt, welche Teile übertragbar sind).
-2. TF3-Lua-Umgebung testen: Welche Globals gibt es (`io`, `os`, `socket`, `package.loadlib`)? Welche `api.*`-Funktionen? Kleiner Test-Mod, der alles auflistet.
-3. Prüfen, welche Bibliotheken TF3 lädt (z. B. mit Process Monitor / `ldd` unter Linux) und ob ein Proxy-DLL-Einstieg wie bei TF2 (`alut.dll`) möglich ist.
-4. **Determinismus-Test:** Denselben Spielstand zweimal laden, gleiche Befehle zum gleichen Tick ausführen, nach X Minuten Zustand vergleichen. Wenn das nicht übereinstimmt, ist Lockstep nicht möglich, und das Projekt wird deutlich schwerer (siehe Risiken).
-5. Nutzungsbedingungen/EULA von TF3 und Paradox auf Reverse-Engineering-Klauseln prüfen.
+## Erster Beitrag am Beispiel einer Haltestelle
 
-**Abbruchkriterium:** kein nativer Einstiegspunkt möglich oder Simulation nicht deterministisch.
+Der [Fehler aus v72](v73-haltestellen.md) eignet sich zum Einstieg. Die [Aufzeichnung](../tests/fixtures/street-stop-v72.b5) enthält einen Bauauftrag. Der [Test](../tests/run_street_stop.lua) prüft, dass die Mod für eine Straße ohne Grundstückseintrag keine unsichere Einzelabfrage ausführt. Die zuständige Funktion heißt `build.prepare_stop_parcels`.
 
-### Phase 1: Prototyp "Befehle spiegeln" (3–6 Wochen)
-1. Lua-Mod, der eigene Bauaktionen als Befehlsobjekte serialisiert und aus einer Warteschlange ausführen kann.
-2. Native Komponente: kleine DLL (C++), die sich lädt und eine lokale UDP-Verbindung zwischen zwei Instanzen herstellt.
-3. Brücke Lua ↔ DLL finden (Hook auf die Befehlsverarbeitung, wie bei TF2, oder Datei-/Speicher-Austausch als Notlösung).
-4. Erfolg: Eine Straße, die Spieler A baut, erscheint bei Spieler B (zwei Instanzen, LAN oder zwei PCs).
+Öffne PowerShell im Projektstamm. Für diese Tests genügt Python mit Lupa.
 
-### Phase 2: Lockstep und Stabilität (4–8 Wochen)
-1. Tick-genaue Befehlsausführung und Geschwindigkeits-/Pausensteuerung durch den Host.
-2. Abdecken der wichtigsten Befehle: Straßen, Schienen, Bahnhöfe, Depots, Fahrzeuge, Linien, Abriss.
-3. Prüfsummen und Desync-Erkennung, automatischer Resync per Save-Transfer.
-4. Automatisierter Soak-Test (zwei Instanzen spielen stundenlang Skriptbefehle ab).
+```powershell
+python -m pip install lupa==2.8
+python tests/run_lua_suites.py --one 54 tests/run_street_stop.lua
+python tests/run_lua_suites.py
+```
 
-### Phase 3: Lobby und Netzwerk über das Internet (2–4 Wochen)
-1. Lobby mit Host-Code, UDP-Hole-Punching, Host als Relay (Ansatz aus `netpunch/` von tpf2-multiplayer).
-2. Spielstand-Übertragung an Joiner.
-3. Einfache Lobby-UI im Spiel (Lua-UI) oder als Overlay.
+Der letzte Befehl prüft alle Lua-Suiten mit Lua 5.4 und 5.2. Für Änderungen am Launcher oder an der Bridge stehen die [Windows- und C++-Befehle](../README.md#entwickeln-und-prüfen) bereit.
 
-### Phase 4: Release als Alpha (2–3 Wochen)
-1. Installer für Windows (Steam-Version), danach Linux.
-2. Versionsprüfung: Mod verweigert den Start, wenn der TF3-Build nicht passt (Patches brechen Hooks).
-3. Veröffentlichung auf GitHub (Open Source, z. B. MIT) und Nexus; Feedback-Kanal.
+## Bis zur stabilen Alpha
 
-### Phase 5: Ausbau
-- Getrennte Firmen pro Spieler, mehr als 2 Spieler, Chat, Kompatibilität mit beliebten Mods.
-- Schnelle Anpassung nach jedem TF3-Patch (Hook-Signaturen per Pattern-Scan statt fester Adressen).
+| Schritt | Woran wir den Fortschritt erkennen |
+| --- | --- |
+| Aktuelles Paket auf zwei PCs prüfen | Beide Rollen führen die gleiche Testfolge aus. Ein Protokoll dokumentiert die Ergebnisse und Abweichungen. |
+| Fehler reproduzierbar machen | Die Diagnose ordnet beide Seiten derselben Sitzung zu. Für wiederholbare Fehler gibt es kleine Testfälle ohne private Daten. |
+| Bau, Geld und Verbindung absichern | Die offenen Fälle der [Roadmap](roadmap.md) sind im Spiel geprüft. Für längere Sitzungen liegen Messwerte vor. |
 
-## 6. Werkzeuge und Kenntnisse
-
-- **Lua** (Game Scripts, TF2/TF3-API)
-- **C++** (DLL, Hooks, z. B. MinHook), Netzwerkprogrammierung (UDP)
-- **Reverse Engineering:** x64dbg, Ghidra oder IDA Free, Cheat Engine zum Finden von Datenstrukturen
-- Git/GitHub, ein zweiter PC oder zwei Spielinstanzen zum Testen
-
-Wer noch kein C++/Reverse Engineering kann: zuerst nur Phase 0 Punkt 1–2 und die Lua-Teile übernehmen und mit den Autor:innen von tpf2-multiplayer Kontakt aufnehmen.
-
-## 7. Risiken
-
-| Risiko | Auswirkung | Gegenmaßnahme |
-|---|---|---|
-| TF3-Simulation nicht deterministisch | Lockstep unmöglich, Wechsel zu Zustandsreplikation (sehr viel aufwendiger) | Phase-0-Test vor allem anderen |
-| Patches ändern Spielbinary | Mod bricht nach jedem Update | Pattern-Scanning, Build-Prüfung, schnelle Updates |
-| Rechtliches (EULA, Paradox) | Abmahnung/Takedown möglich | EULA prüfen, keine Spieldateien verteilen, Open Source, nicht-kommerziell |
-| Urban Games liefert offiziellen Multiplayer nach | Mod wird überflüssig | Akzeptiertes Risiko; Erkenntnisse bleiben wertvoll |
-| Fremde Mods verändern Befehle | Desyncs | Mod-Liste beim Join abgleichen |
-
-## 8. Empfehlung
-
-1. Mit Phase 0 starten und tpf2-multiplayer als Vorlage nehmen statt bei null anzufangen.
-2. Ein GitHub-Repository anlegen und hier im Projekt verbinden, dann kann ich den Lua-Erkundungsmod (Phase 0, Punkt 2) und das Grundgerüst schreiben.
+Bei einem Fehlerbericht helfen Paketversion, TF3-Build, Rolle, Verbindungsart, Uhrzeit, Schritte und das Ergebnis auf beiden PCs. Bitte Einladungen, Schlüssel, IP-Adressen und persönliche Pfade vor dem Hochladen entfernen.

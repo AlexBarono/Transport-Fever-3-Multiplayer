@@ -1,17 +1,21 @@
 # Dokumentation
 
-Für Installation, gemeinsamen Start, Paketbau und Tests gilt die [Projekt-README](../README.md). Aktuell ist **Probe v72 / DLL v16**. Ältere Dokumente halten den damaligen Stand fest; Bedienung und offene Punkte können inzwischen überholt sein.
+**v73 (0.72.1) · Bridge v16 · 25. Dezember 2026**
 
-## Aktuelle Planung
+| Frage | Einstieg |
+| --- | --- |
+| Wie starten wir und was können wir gemeinsam spielen? | [Installation und Funktionsübersicht](../README.md) |
+| Wo finde ich die zuständige Datei und den Test? | [Projektplan und Architektur](plan.md) |
+| Was ist noch offen? | [Roadmap mit Zwei-PC-Testplan](roadmap.md) |
+| Was wurde zuletzt behoben? | [v73 – Haltestellen ohne Grundstücksdaten](v73-haltestellen.md) |
 
-Die [Roadmap ab v72](roadmap.md), Stand 23. Dezember 2026, nennt die nächsten Schritte, offene Gegentests und überprüfbare Abschlusskriterien. Der [alte Forschungsplan](plan.md) dokumentiert weiterhin den historischen Stand.
-
-[v71 – Steam-Update, automatischer Start und lokaler Spieltest](v71-steam-update.md)
+Die Berichte unten beschreiben den jeweiligen Versionsstand. Für die aktuelle Bedienung gilt die [Projektanleitung](../README.md).
 
 ## Betrieb und Diagnose
 
 | Thema | Einstieg |
 | --- | --- |
+| Steam-Updates und automatischer Spielstart | [v71](v71-steam-update.md) |
 | Zugersatz, Kaufkosten und tatsächlich angefordertes Spieltempo | [v70](v70-fahrzeugkosten-tempo.md) |
 | Aufgezeichnete Straßenfehler, Tempoauswahl und längere Testfolgen | [v69](v69-tempo-stabilitaet.md) |
 | Fenstergröße, neue Oberfläche, Anleitung und Freundeliste | [v68](v68-launcher-freunde.md) |
@@ -67,7 +71,7 @@ Der [Versionsverlauf bis v61](versionsverlauf.md) bewahrt die früheren Änderun
 
 ## Historische Forschung und Architektur
 
-- [Ursprünglicher Machbarkeits- und Umsetzungsplan](plan.md)
+- [Ursprünglicher Machbarkeits- und Umsetzungsplan](plan-v31.md)
 - [Probe-Mod und erste API-Erkundung](probe-mod.md), [Ergebnisse der Phase 0](phase0-findings.md)
 - [Nativer Einstiegspunkt](native-entry-point.md), [Lua-/DLL-Brücke](phase1-bridge.md)
 - [Zusätzliche Aktionen](phase2-actions.md), [frühe Synchronisierung](phase3-sync.md)

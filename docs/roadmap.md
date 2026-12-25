@@ -1,47 +1,35 @@
-# Roadmap: Transport Fever 3 Multiplayer
+# Roadmap für Transport Fever 3 Multiplayer
 
-Stand: **23. Dezember 2026**, aktueller Stand **Probe v72 / Bridge v16**.
+**25. Dezember 2026 · v73 (0.72.1) · Bridge v16**
 
-Ziel ist zunächst ein verlässliches gemeinsames Spiel für **zwei Windows-PCs mit einer Firma**. Die Reihenfolge unten richtet sich nach den beobachteten Problemen. Versionsnummern und Termine für kommende Schritte werden erst bei der Umsetzung festgelegt.
+[Funktionsübersicht](../README.md#was-schon-funktioniert) · [Projektaufbau und Quellcode](plan.md) · [Testberichte](README.md)
 
 ## Aktueller Stand
 
-| Bereich | Stand |
-| --- | --- |
-| Versionsanzeige | v72 zeigt den installierten Stand im Fenstertitel und das Ziel auf dem Updateknopf. Die Updateprüfung vermeidet zwischengespeicherte Weiterleitungen. |
-| Steam-Update und lokaler Spieltest | v71 erkennt erneuerte Originaldateien und richtet den Start erneut ein. [Zugkosten und Tempo mit TF3-Build 40464](v71-steam-update.md) lokal geprüft. Zwei unabhängige Spielwelten bleiben offen. |
-| Zugersatz, Kosten und voller Tempobefehl | v70: Kaufzeitpunkte und weiterverwendete Wagen berücksichtigt; vollständige 4×-Vorgabe an beide Spiele; Kontobelege, verzögerte GUI-Rückmeldungen und Simulationszeit geprüft. 658 Prüfungen je Lua-Laufzeit. [Befunde und Grenzen](v70-fahrzeugkosten-tempo.md). |
-| Tempoauswahl und sichere Knotensuche | v69: native Auswahl ausdrücklich erfasst, 3× als interner Leistungswert behandelt, Knotensuche ergänzt und aufgezeichnete Straßenfehler als Regressionen hinterlegt. 16.000 GUI-Schritte und 10.000 Aktionsabschlüsse in der Releaseprüfung. [Befunde und Grenzen](v69-tempo-stabilitaet.md). |
-| Fenstergröße, Oberfläche, Anleitung und Freundeliste | v68: Maximieren/F11, scrollbare Seiten, verständlicher Ladestatus, freier Updateknopf sowie lokal geschützte Freunde mit Ein-Klick-Beitritt implementiert und geprüft. [Details](v68-launcher-freunde.md). |
-| Internet/VPN, Einladung, gemeinsamer Spielstand und Start | Implementiert; automatische Prüfungen und frühere Zwei-PC-Läufe vorhanden. |
-| Straßen, Gleise, Stationen, Linien, Fahrzeuge und Unternehmensaktionen | Implementiert; einzelne Baufehler und daraus folgende Weltabweichungen bleiben offen. |
-| Gemeinsame Geschwindigkeit und Geldkorrekturen | v64-Lauf ausgewertet: 4×-Auswahl verliert bei Begrenzung auf 3× ihre Markierung. In v65 korrigiert; tatsächliche Geschwindigkeiten und Geld bleiben im Gegentest zu prüfen. |
-| Automatischer Internetstart, temporäre IPv6 als Standard, IPv4-Knopf entfernt | In v64 umgesetzt; Automatik und Layout geprüft. |
-| Dauerhafte IPv6 und Einladungen nach Neustart | v65: Routerfehler 606 nachgestellt und mit passender IPv6-Absenderbindung behoben; echte Freigabe/Verlängerung/Löschung geprüft. Einladungsidentität und verfügbare Adresse werden wiederverwendet. |
-| Updates im Launcher | v66: GitHub-Release-Prüfung, ZIP-Import, geprüfter Paketwechsel, Sicherung, Rücknahme und Neustart implementiert. Release veröffentlicht; Erkennung und Download ohne Anmeldung mit allen 106 Paketdateien bestätigt. |
-| Mitspielerprotokolle beim Gastgeber | Für Internetverbindungen vorhanden. Eigene Gastgeberprotokolle liegen zusätzlich an ihren ursprünglichen Orten; eine vollständige gemeinsame Sitzungsablage fehlt. |
-| Neuabgleich | Auf ausdrücklichen Wunsch des Gastgebers vorhanden. Weltabweichungen lösen keinen automatischen Neuabgleich aus. |
+Ziel ist eine stabile Alpha für zwei Windows-PCs mit einer gemeinsamen Firma. Das [Windows-Paket](https://github.com/AlexBarono/Transport-Fever-3-Multiplayer/releases/tag/v73) ist veröffentlicht. Der wichtigste offene Nachweis ist eine längere Sitzung mit zwei unabhängigen Spielwelten.
 
-Implementiert bedeutet hier nicht automatisch unter allen Bedingungen im echten Spiel bestätigt. Die aktuellen Pakete und Befunde stehen in der [Projektanleitung](../README.md) und der [v65-Auswertung](v65-tempo-ipv6-einladung.md). Die [v63-Auswertung](v63-tempo-geld.md) und der [v64-Internetstart](v64-internetstart.md) dokumentieren die vorausgehenden Änderungen.
+| Bereich | Bereits geprüft | Noch zu klären |
+| --- | --- | --- |
+| [Haltestellen](v73-haltestellen.md) | Das Spiel bestätigte im lokalen Test sowohl den Bauauftrag aus dem v72-Absturz als auch einen Vergleichsauftrag. | Beide Baurichtungen, belegte Grundstücke und anschließende Linienänderungen auf zwei PCs. |
+| [Updates](v66-launcher-updates.md) und [Freunde](v68-launcher-freunde.md) | Der v72-Updater fand und installierte v73. Alle 112 Dateien im Paketverzeichnis wurden gegen die Prüfsummenliste geprüft. Tests decken gespeicherte Einladungen ab. | Nach dem Update über einen gespeicherten Freund auf dem zweiten PC beitreten. |
+| [Spielstart nach Steam-Updates](v71-steam-update.md) | Automatisches Laden und Wiederherstellung der Einrichtung wurden mit TF3-Build 40464 lokal geprüft. | Start und Neuabgleich auf beiden PCs zusammen prüfen. |
+| [Zugkosten und Tempo](v70-fahrzeugkosten-tempo.md) | Automatische Tests und lokale Spieltests decken Zugersatz und Tempoanforderungen ab. | Tatsächlichen Zeitfortschritt und beide Konten über eine längere Sitzung vergleichen. |
+| [Protokolle](v60-mitspieler-protokolle.md) | Der Gastgeber kann über Internet Protokolle des Mitspielers empfangen. | Alle Daten beider Rollen einer Sitzung gemeinsam exportieren. |
 
 ## Nächste Schritte in Reihenfolge
 
-### 1. Aktuelles Paket auf zwei PCs gegenprüfen — höchste Priorität
+### 1. v73 auf zwei PCs gegenprüfen
 
-- [x] Den v64-Lauf vom 22. Oktober mit beiden Protokollen auswerten; leere 4×-Auswahl und falschen Straßenendpunkt bei Lippstadt nachstellen und als Regressionen absichern. [Befunde und Korrekturen](v65-tempo-ipv6-einladung.md).
-- [ ] Mit demselben frischen Gastgeberstand beginnen und automatische Internetverbindung sowie vorausgewählte temporäre IPv6 prüfen.
-- [ ] Auf beiden PCs abwechselnd Pause, 1×, 2× und 4× wählen. Tatsächlichen Zeitfortschritt und Fahrzeugbewegung mit den Protokollen vergleichen.
-- [x] v69-Lauf auswerten: Zugersatz ohne Kaufdaten, zusätzliche Tempobegrenzung der Mod, zwei Kollisionen und beidseitig abgelehnte Zugzuweisung. Gezielte Finanz-/Tempotests und konkrete native Baufehlermeldungen ergänzen (v70).
-- [ ] v72 auf beiden PCs: Zug kaufen, gleiches Modell erneuern, einzelne Wagen ergänzen/weiterverwenden, Kontoänderungen beider PCs vergleichen. Pause/1×/2×/4× einschließlich Anzeige, tatsächlichem Zeitfortschritt und Menüpausen prüfen; anschließend mindestens 60 Minuten spielen.
-- [x] v68-Lauf vom 23. Oktober auswerten; zwei fehlende Straßenanschlüsse und die als 3× erkannte Wiederaufnahme nachstellen. Explizite Tempoauswahl, begrenzte Ergänzung des Knotenindexes und längere simulierte Testfolgen ergänzen (v69).
-- [ ] v69 auf beiden PCs prüfen, insbesondere Klick auf 2× bei bereits auf 2× begrenzter 4×-Vorgabe, schnelle Auswahlwechsel und die beiden Straßenverlängerungen nach einem frischen gemeinsamen Stand.
-- [ ] Menü- und Aktionspausen einschließlich überlappender Vorgänge prüfen: Beide Spiele halten an und übernehmen anschließend wieder die gemeinsame Vorgabe.
-- [ ] Auf beiden Seiten bauen, eine Linie erstellen, Fahrzeuge kaufen und zuweisen; Geld und Aktionsbestätigungen vergleichen.
-- [ ] Einen ausdrücklichen Neuabgleich durchführen und prüfen, dass frühere ausstehende Vorgänge danach nicht erneut ausgeführt werden.
-- [ ] Dauerhafte IPv6 von außen prüfen, beide Launcher neu starten und denselben v65-Einladungslink erneut verwenden.
-- [ ] Mit v68 die Einladung einmal unter einem Namen speichern und nach Launcher-Neustart über die Freundeliste auf dem zweiten PC beitreten.
+- [x] [v73 lokal prüfen](v73-haltestellen.md) und das veröffentlichte Paket über den v72-Updater installieren.
+- [ ] Auf beiden PCs v73 (0.72.1) und den TF3-Build festhalten. Über Internet mit temporärer IPv6 verbinden, einen frischen Gastgeberstand teilen und gemeinsam laden.
+- [ ] Abwechselnd Pause, 1×, 2× und 4× wählen. Bei einer auf 2× begrenzten 4×-Vorgabe ausdrücklich 2× anklicken. Auch schnelle Wechsel sowie überlappende Menü- und Aktionspausen prüfen.
+- [ ] In beiden Richtungen Straßen verlängern, doppelseitige Haltestellen bauen und eine Linie erstellen. Auf beiden Karten Haltestellen, Linienverlauf und Fahrzeugzuweisung vergleichen.
+- [ ] Einen Zug kaufen, durch dasselbe Modell ersetzen, Wagen ergänzen und weiterverwenden. Vor und nach jeder Aktion die beiden Konten und Bestätigungen vergleichen.
+- [ ] Mindestens 60 Minuten spielen. Tatsächlichen Zeitfortschritt, Fahrzeugbewegungen und Warteschlangen mit den Protokollen abgleichen.
+- [ ] Vom Gastgeber aus neu abgleichen. Prüfen, dass ausstehende Aktionen nach dem Laden nicht erneut ausgeführt werden.
+- [ ] Dauerhafte IPv6 von außen prüfen. Beide Launcher neu starten und über eine gespeicherte Einladung aus der Freundeliste wieder verbinden.
 
-**Erledigt, wenn:** Ein dokumentierter Lauf mit beiden Rollen und den zugehörigen Protokollen vorliegt. Tempoänderungen dürfen nach ihrer Übernahme nicht wieder vom alten Tempo überschrieben werden. Die tatsächliche Beschleunigung wird unter Berücksichtigung der gemeldeten Leistungsgrenze bewertet. Neue Fehler werden mit Zeitpunkt, Aktion und Ergebnis auf beiden PCs festgehalten.
+**Abschlusskriterium** ist ein Bericht mit den Protokollen beider Rollen. Er nennt Zeitpunkte, Aktionen und Ergebnisse. Nach der Übernahme einer Tempowahl darf keine ältere Vorgabe zurückkehren. Die gemeldete Leistungsgrenze gehört zum Vergleich.
 
 ### 2. Protokolle vollständig pro Sitzung sammeln
 
@@ -56,10 +44,11 @@ Implementiert bedeutet hier nicht automatisch unter allen Bedingungen im echten 
 ### 3. Haltestellen und abhängige Linien zuverlässig nachbauen
 
 - [x] Lippstadt-Aufnahme korrigieren: behaltene Anschlussknoten vor versetzten Segmentendpunkten verwenden; entfernte Knoten und native Ersatzpositionen weiter unterstützen. Regressionstests bestehen in v65.
-- [ ] Lippstadt-Haltestelle und anschließende Linienänderung mit v65 in beiden Baurichtungen im echten Spiel bestätigen.
+- [ ] Lippstadt-Haltestelle und anschließende Linienänderung mit v73 in beiden Baurichtungen im echten Spiel bestätigen.
 - [ ] Den Fall „Bus Lychen“ mit Haltestelle nahe einer Kreuzung erneut prüfen.
 - [ ] Bei tatsächlich fehlenden Straßenknoten die Entwicklung der Stadtstraßen auf beiden PCs erfassen. Eine sichere Reparatur muss übereinstimmende Nachbarsegmente und native Aufteilungen belegen; die Suchentfernung nur zu vergrößern reicht nicht.
-- [ ] Die Parzellenbehandlung an der tatsächlichen nativen API ausrichten. Der in v63 entfernte Zugriff auf eine fehlende Befehlsvorschau löst noch nicht jeden echten Parzellenkonflikt.
+- [x] Die direkte Einzelabfrage bei fehlenden Grundstücksdaten entfernen und den aufgezeichneten v72-Bauauftrag im Spiel wiederholen. [Befund und Tests](v73-haltestellen.md).
+- [ ] Den älteren Fall aus v71 mit einem passenden Straßenverlauf im Spiel wiederholen. Der aktuelle Teststand enthält den benötigten Abschnitt nicht mehr in dieser Form.
 - [ ] Freie und besetzte Parzellen, beide Straßenseiten und Straßenumbauten unterscheiden; keine unkontrollierten Abrisse als Ersatzlösung verwenden.
 - [ ] Abhängige Linien- und Fahrzeugaktionen bei fehlgeschlagenen Voraussetzungen gezielt zurückstellen oder verständlich ablehnen, statt eine Folge unklarer Zuordnungsfehler zu erzeugen.
 
@@ -111,4 +100,4 @@ Mehr als zwei Spieler, getrennte Firmen, Chat, weitere Betriebssysteme und breit
 
 Nach jedem echten Testlauf werden Befund, verwendete Version und Protokollablage verlinkt. Ein Punkt wird erst abgehakt, wenn sein beschriebenes Ergebnis belegt ist. Neue Fehler bei Tempo, Geld oder Bauaktionen haben Vorrang vor zusätzlichen Funktionen.
 
-Der [ursprüngliche Forschungsplan](plan.md) bleibt als historische Dokumentation erhalten. Diese Datei ist die aktuelle Entwicklungsroadmap.
+Der [ursprüngliche Forschungsplan](plan-v31.md) bleibt als historische Dokumentation erhalten. Diese Datei ist die aktuelle Entwicklungsroadmap.

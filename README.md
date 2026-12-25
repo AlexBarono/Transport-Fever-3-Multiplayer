@@ -1,14 +1,38 @@
 # Transport Fever 3 Multiplayer
 
-Experimenteller Community-Mod für zwei PCs: Straßen, Gleise, Bahnhöfe, Depots, Abriss, Linien, Fahrzeuge und Unternehmensänderungen werden zwischen zwei Spielen übertragen. Aktueller Stand: **Probe v73 / DLL v16** (Version **0.72.1**). **Beide PCs brauchen das v73-Paket.** Der Mitspieler empfängt den gemeinsamen Spielstand automatisch; der Gastgeber startet danach beide Spiele. Abweichungen bleiben Hinweise. Ein Neuabgleich erfolgt auf Wunsch des Gastgebers.
+Zwei Spieler führen auf zwei Windows-PCs **eine gemeinsame Firma**. Der Gastgeber teilt einen Spielstand. Beide PCs simulieren die Karte lokal und tauschen Spielaktionen aus. Die Mod ist experimentell. Die Spielwelten können voneinander abweichen.
 
-[Roadmap](docs/roadmap.md) · [Dokumentation](docs/README.md) · [Versionsverlauf](docs/versionsverlauf.md) · [v70: Zugersatz und Spieltempo](docs/v70-fahrzeugkosten-tempo.md)
+Aktueller Stand: **Probe v73 / DLL v16** · **Version 0.72.1** · [Windows-Paket auf GitHub](https://github.com/AlexBarono/Transport-Fever-3-Multiplayer/releases/tag/v73)
+
+| Ich möchte … | Hier anfangen |
+| --- | --- |
+| Zum ersten Mal spielen | Auf beiden PCs dieselbe Release-ZIP entpacken und `Start.bat` öffnen. Dann [über Internet](#ohne-vpn-starten-v73) oder [über VPN/LAN](#starten-über-euer-gemeinsames-vpn) verbinden. |
+| Die Mod aktualisieren | Spiel und Sitzung beenden. Im Launcher **Auf Updates prüfen** und **v73 installieren** wählen. |
+| Am Code mitarbeiten | [Projektplan mit Architektur, Quelldateien und Tests](docs/plan.md) · [Entwicklungsumgebung](#entwickeln-und-prüfen) |
+| Einen Fehler untersuchen | [Offene Aufgaben und Testfälle](docs/roadmap.md) · [Dokumentationsindex](docs/README.md) |
+
+## Was schon funktioniert
+
+| Bereich | Implementiert | Grenze |
+| --- | --- | --- |
+| Gemeinsamer Start | Einladungen, lokale Freundeliste, Spielstandübertragung, Versionsprüfung und automatisches Laden über Steam | Für direktes Internet muss der Gastgeber erreichbar sein. Spielstände werden unverschlüsselt übertragen. |
+| Bauen | Straßen, Gleise, Brücken, Tunnel, Haltestellen, Bahnhöfe, Depots und Abriss | Unterschiedliche Straßenverläufe oder belegte Flächen können den Nachbau verhindern. |
+| Betrieb | Linien bearbeiten, Fahrzeuge kaufen, erneuern und zuweisen | Fehlende Haltestellen können abhängige Linien oder Zuweisungen blockieren. |
+| Spielzeit und Firma | Pause, 1×, 2×, 4×, Menüpausen, Firmenname, Kredite, Subventionen und Geldabgleich | Das tatsächliche Tempo hängt von beiden PCs ab. Kontostände können zeitweise abweichen. |
+| Diagnose und Wartung | Weltvergleich, manueller Neuabgleich durch den Gastgeber, Testlabor und Updates per GitHub oder ZIP | Ein vollständiger gemeinsamer Diagnoseexport fehlt noch. |
+
+**Nächster Test** – Eine Stunde auf zwei unabhängigen PCs spielen und dabei Haltestellen, Zugkosten und Tempo auf beiden Seiten vergleichen. [Zur Roadmap](docs/roadmap.md)
 
 ## Neu in v73 (0.72.1)
 
 Beim Übernehmen von Haltestellen konnte das Spiel abstürzen, wenn für die Straße keine Grundstücksdaten vorlagen. Die Mod überlässt die Prüfung jetzt dem Spiel, wenn der Bauauftrag keine Vorschau bietet. Im Fenstertitel und in der Seitenleiste stehen die Paketnummer und die Versionsnummer nebeneinander.
 
 **Von v72 wechseln** – Auf beiden PCs das Spiel und die Sitzung beenden, im Launcher **Auf Updates prüfen** und **v73 installieren** wählen. Nach dem Neustart steht **v73 (0.72.1)** im Fenstertitel. Gespeicherte Freunde bleiben im selben Windows-Konto erhalten.
+
+[Spieltest und Grenzen der Korrektur](docs/v73-haltestellen.md)
+
+<details>
+<summary>Frühere Änderungen von v63 bis v72</summary>
 
 ## Neu in v72
 
@@ -76,6 +100,10 @@ Nach einem Steam-Update das Spiel schließen und mit dem Launcher eine frische g
 - **Geldabgleich:** Unterschiedliche oder noch laufende Spieleraktionen blockieren eine Buchung aus alten Vergleichspunkten. Vor der Buchung wird erneut geprüft, ob inzwischen weitere gemeinsame Aktionen oder Geldkorrekturen erfolgt sind.
 - **Haltestellen:** Ein nicht auslesbarer nativer Baubefehl verursacht keinen Lua-Fehler mehr; TF3 prüft den ursprünglichen Bau. Bereits unterschiedliche Parzellen und fehlende Haltestellen können weiterhin einen bewussten Neuabgleich erfordern.
 - Beide PCs aktualisieren. [Befunde vom 20. Oktober, Grenzen und Zwei-PC-Test](docs/v63-tempo-geld.md).
+
+</details>
+
+[Ältere Änderungen bis v61](docs/versionsverlauf.md) · [v62 und weitere Testberichte](docs/README.md)
 
 ## Ohne VPN starten (v73)
 
