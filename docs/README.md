@@ -1,13 +1,13 @@
 # Dokumentation
 
-**v74 (0.73.0) · Bridge v17 · 25. Dezember 2026**
+**v75 (0.74.0) · Bridge v18 · 25. Dezember 2026**
 
 | Frage | Einstieg |
 | --- | --- |
 | Wie starten wir und was können wir gemeinsam spielen? | [Installation und Funktionsübersicht](../README.md) |
 | Wo finde ich die zuständige Datei und den Test? | [Projektplan und Architektur](plan.md) |
 | Was ist noch offen? | [Roadmap mit Zwei-PC-Testplan](roadmap.md) |
-| Was wurde zuletzt geändert? | [v74 – TLS, Verbindungsschutz und Fehlerberichte](v74-release.md) |
+| Was wurde zuletzt geändert? | [v75 – Einstellungen, Desync-Schutz und Geld-Protokoll](v75-release.md) |
 
 Die Berichte unten beschreiben den jeweiligen Versionsstand. Für die aktuelle Bedienung gilt die [Projektanleitung](../README.md).
 

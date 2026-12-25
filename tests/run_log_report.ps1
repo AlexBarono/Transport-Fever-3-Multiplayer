@@ -34,6 +34,11 @@ try {
     $session = Get-LogReportSession $game
     Check ($session.Role -eq 'client' -and $session.Session -match '^[0-9a-f]{16}$' -and -not $id.Contains($session.Session)) 'Session grouping'
     [IO.File]::WriteAllText((Join-Path $game 'test.ini'), '')
+    $moneyLog = Join-Path $env:TEMP ('tf3mp-money-' + [Guid]::NewGuid().ToString('N') + '.txt')
+    [IO.File]::WriteAllText($moneyLog, "a`nmoney: role=host gt=200 bal=5 d=1`nunrelated`n")
+    $money = Get-LogReportMoneyLines $moneyLog
+    Check ($money -match 'gt=200' -and $money -notmatch 'unrelated') 'Money lines not extracted'
+    Remove-Item -LiteralPath $moneyLog
     $path = Save-LogReport $game $steam $session ([datetime]::UtcNow.AddMinutes(-5)) '0.72.1'
     $report = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
     Check ($report.errors -eq $true -and $report.role -eq 'client' -and $report.files.'bridge.log'.Contains('[ip]')) 'Report content'

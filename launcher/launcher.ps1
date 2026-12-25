@@ -1,4 +1,4 @@
-﻿param([switch]$LibraryOnly, [switch]$Preview, [string]$PreviewPath = "", [ValidateSet("host","join","test","internet")][string]$PreviewRole = "host", [string]$ReplayLog = "")
+﻿param([switch]$LibraryOnly, [switch]$Preview, [string]$PreviewPath = "", [ValidateSet("host","join","test","internet","options")][string]$PreviewRole = "host", [string]$ReplayLog = "")
 # Einfache Oberfläche zum Einrichten des TF3-Multiplayer-Tests.
 # Wird über Start.bat im Hauptordner gestartet (Doppelklick).
 # Installiert die Proxy-DLL (launcher\bin\alut.dll) und den Mod mods\mp_probe,
@@ -21,6 +21,8 @@ $ModName = 'mp_probe'
 . (Join-Path $Root 'tools\session.ps1')
 # Neu abgleichen mit einem Klick.
 . (Join-Path $Root 'tools\resync.ps1')
+. (Join-Path $Root 'tools\desync-guard.ps1')
+. (Join-Path $Root 'tools\window-settings.ps1')
 . (Join-Path $Root 'tools\game-start.ps1')
 . (Join-Path $Root 'tools\fake-report.ps1')
 . (Join-Path $Root 'tools\action-issues.ps1')
@@ -559,6 +561,9 @@ $spotRadio.Add_CheckedChanged({ Update-Fields })
 $fakeRadio.Add_CheckedChanged({ Update-Fields })
 
 # Vorhandene Einstellungen übernehmen
+# Ein von Hand gewählter Spielordner gilt auch beim nächsten Start.
+$storedGameDir = (Get-LauncherOptions).GameDir
+if (-not $Preview -and $storedGameDir -and (Test-Path -LiteralPath (Join-Path $storedGameDir 'alut.dll'))) { $gameBox.Text = $storedGameDir }
 $cfg = Read-Ini (Join-Path $gameBox.Text 'alut_proxy.ini')
 if ($cfg.test -eq 'fakehost') { $fakeRadio.Checked = $true }
 elseif ($cfg.mode -eq 'client') { $clientRadio.Checked = $true }
@@ -568,6 +573,7 @@ else { $hostRadio.Checked = $true }
 if ($Preview) {
 	if ($PreviewRole -in 'host','internet') { $hostRadio.Checked=$true }
 	elseif ($PreviewRole -eq 'join') { $clientRadio.Checked=$true }
+	elseif ($PreviewRole -eq 'options') { $hostRadio.Checked=$true; Set-LauncherPage 'options' }
 	else { $fakeRadio.Checked=$true }
 }
 $ipBox.Text = $cfg.host
@@ -706,6 +712,7 @@ function Start-LauncherGame {
         if(Test-Path -LiteralPath $request){Remove-Item -LiteralPath $request -Force}
         throw 'Steam konnte nicht gestartet werden.'
     }
+    if ($minimizeBox.Checked) { $form.WindowState = 'Minimized' }
 }
 function Initialize-GameFirewall {
     $cfg=Read-Ini (Join-Path $gameBox.Text.Trim() 'alut_proxy.ini')
@@ -760,6 +767,7 @@ function Invoke-Transfer {
         if(-not $saveDir){throw 'Kein Spielstandordner gefunden. Bitte zuerst einen Spielstand in TF3 speichern.'}
         if(-not $saveChoice.SelectedItem){throw 'Bitte einen Spielstand in der Liste auswählen.'}
         $savePath=Assert-LauncherSavePath $saveChoice.SelectedItem.Path $saveDir
+        if(-not (Test-LauncherGameCloseAllowed)){Write-LauncherLog 'Nicht bereitgestellt: TF3 läuft noch.'; return}
         $script:presence.BeginTransfer(); $script:presence.Dispose(); $script:presence=$null
         Close-LauncherLobby
         Enter-TransferBusy $others; Update-Fields
@@ -768,7 +776,7 @@ function Invoke-Transfer {
         $tick={param($text,$done,$total) Set-LauncherProgress $text $done $total; Update-InternetDiagnostics; [Windows.Forms.Application]::DoEvents(); return $script:transferCancel}
         if($script:internetTunnel){Write-LauncherLog (Get-LauncherInternetSummary)}
         if(-not $script:internetTunnel){[void](Enable-InternetFirewall ([int]$port))}
-        Stop-LauncherGameForStart $tick
+        Stop-LauncherGameForStart $tick -Confirmed
         $manifest=Get-LauncherManifest $gameBox.Text.Trim() $steam $tick
         $session=New-MultiplayerSession -Manifest $manifest -SavePath $savePath
         $clock=[Diagnostics.Stopwatch]::StartNew()
@@ -898,6 +906,36 @@ $copyAddress.Add_Click({
 # both load it in the open game. World differences never start this operation.
 $script:liveMemory = New-LiveResyncMemory
 $script:liveBusy = $false
+$script:desyncMemory = New-DesyncMemory
+
+# Desync-Schutz: dem Mitspieler Bescheid sagen, speichern, TF3 beenden.
+function Invoke-LauncherDesync([string]$why) {
+	$script:liveBusy = $true
+	$script:desyncMemory.Done = $true
+	Write-LauncherLog "Desync: $why. Der Stand wird gespeichert und TF3 danach beendet."
+	try {
+		$saveDir = Get-SaveFolder $steam
+		if (-not $saveDir) { throw 'Kein Spielstandordner gefunden.' }
+		$tick = { param($text, $done, $total) Set-LauncherProgress $text $done $total; [System.Windows.Forms.Application]::DoEvents(); return $false }
+		Invoke-LauncherSignal
+		$copy = Invoke-DesyncExit $gameBox.Text.Trim() $saveDir $tick
+		if ($trimBox.Checked) {
+			$removed = Remove-OldDesyncSaves $saveDir
+			if ($removed) { Write-LauncherLog "Desync: $removed ältere Desync-Stände gelöscht" }
+		}
+		Write-LauncherLog "Desync: gespeichert als '$([IO.Path]::GetFileNameWithoutExtension($copy))'. TF3 wurde beendet."
+		if ($form.WindowState -eq 'Minimized') { $form.WindowState = 'Normal' }
+		[void][System.Windows.Forms.MessageBox]::Show("Die Spiele sind auseinandergelaufen ($why).`r`n`r`nDein Stand ist als '$([IO.Path]::GetFileNameWithoutExtension($copy))' gespeichert und TF3 wurde beendet. Der Gastgeber kann den Spielstand erneut bereitstellen.", 'Desync')
+	} catch {
+		$problem = $_.Exception.Message
+		Write-LauncherLog "Desync-Schutz: $problem"
+		# Ohne Hinweis würde im auseinandergelaufenen Spiel weitergebaut.
+		if ($form.WindowState -eq 'Minimized') { $form.WindowState = 'Normal' }
+		Invoke-LauncherSignal
+		[void][System.Windows.Forms.MessageBox]::Show("Die Spiele sind auseinandergelaufen ($why).`r`n`r`n$problem`r`n`r`nBitte jetzt im Spiel selbst speichern und TF3 beenden.", 'Desync', 'OK', 'Warning')
+	}
+	finally { $script:liveBusy = $false }
+}
 
 function Invoke-LiveResync($values, $reason) {
 	$script:liveBusy = $true
@@ -1050,6 +1088,12 @@ $timer.Add_Tick({
     Update-LauncherUpdateJob
     if($script:updateBusy){return}
 	Update-InternetDiagnostics
+	# Nach dem Spielende den minimierten Launcher wieder zeigen.
+	$gameNow = [bool](Test-GameRunning)
+	if ($script:gameWasRunning -and -not $gameNow -and $minimizeBox.Checked -and $form.WindowState -eq 'Minimized') {
+		$form.WindowState = $(if ($script:wasMaximized) { 'Maximized' } else { 'Normal' })
+	}
+	$script:gameWasRunning = $gameNow
 	if(-not $Preview -and $script:LogReportUrl){Update-LogReport $gameBox.Text.Trim() $steam $releaseVersion (Test-GameRunning)}
 	if($script:liveBusy -or $script:transferBusy -or $script:lobbyPreparing){return}
 	try {Update-LauncherLobby} catch {Write-LauncherLog "Sitzungssteuerung: $($_.Exception.Message)"}
@@ -1093,6 +1137,14 @@ $timer.Add_Tick({
 		$values = Read-ProxyStatusValues (Join-Path $gameBox.Text.Trim() 'alut_proxy.status')
 		$liveConfig = Read-Ini (Join-Path $gameBox.Text.Trim() 'alut_proxy.ini')
 		if (-not (Test-AutomaticResyncEnabled $values $liveConfig)) { return }
+		if ($desyncBox.Checked -and @(Get-ResyncGameProcesses $GameProcessName | ForEach-Object { [string]$_.Id }) -contains $values.pid) {
+			$why = Get-DesyncReason $values $script:desyncMemory ([DateTime]::UtcNow)
+			if ($why) {
+				if ($script:lobby -and $script:lobby.Connected) { $script:lobby.Send('DESYNC', [Guid]::NewGuid().ToString('N')) }
+				Invoke-LauncherDesync $why
+				return
+			}
+		}
 		$reason = Get-LauncherResyncReason $values
 		# Ohne Verbindung: in welcher Runde ist der Mitspieler (höchstens alle 10 Sekunden lesen)?
 		if ($values.connected -eq '1' -or $values.mode -notin 'host', 'client') { $script:peerEpoch = -1 }
@@ -1113,16 +1165,38 @@ $form.Add_Shown({
     if($Preview){return}
     Write-LauncherLog "Launcher gestartet ($(Split-Path -Leaf $Root))"
     $timer.Start()
+    if($cleanLogsBox.Checked){
+        try{
+            $removed=Clear-OldLauncherLogs (Join-Path $env:LOCALAPPDATA 'TF3MP\Logs') $gameBox.Text.Trim() (Test-GameRunning)
+            if($removed){Write-LauncherLog "Aufgeräumt: $removed alte Protokolldatei(en)."}
+        }catch{Write-LauncherLog "Aufräumen: $($_.Exception.Message)"}
+    }
     if($script:LogReportUrl -and $null -eq (Get-LogReportConsent)){
-        $question="Darf der Launcher nach jeder Mehrspieler-Runde einen Fehlerbericht an die Entwickler senden?`r`n`r`nEnthalten sind Spiel-, Bridge-, Launcher- und Verbindungsprotokolle. Windows-Name, PC-Name, IP-Adressen, Steam-ID und Einladungen werden vorher entfernt. Spielstandnamen und eingegebener Text können enthalten bleiben.`r`n`r`nDie Entscheidung lässt sich unter 'Sitzung & Protokoll' ändern."
+        $question="Darf der Launcher nach jeder Mehrspieler-Runde einen Fehlerbericht an die Entwickler senden?`r`n`r`nEnthalten sind Spiel-, Bridge-, Launcher- und Verbindungsprotokolle. Windows-Name, PC-Name, IP-Adressen, Steam-ID und Einladungen werden vorher entfernt. Spielstandnamen und eingegebener Text können enthalten bleiben.`r`n`r`nDie Entscheidung lässt sich unter 'Einstellungen' ändern."
         $agreed=[System.Windows.Forms.MessageBox]::Show($question,'Fehlerberichte','YesNo','Question','Button2') -eq 'Yes'
         Set-LogReportConsent $agreed
         $reportConsent.Checked=$agreed
     }
-    if(Test-Path -LiteralPath (Join-Path $Root 'package-manifest.json')){Start-LauncherUpdateCheck -Background}
+    if($updateOnStartBox.Checked -and (Test-Path -LiteralPath (Join-Path $Root 'package-manifest.json'))){Start-LauncherUpdateCheck -Background}
 })
 # v34: das normale X schließt den Launcher immer, auch während einer Übertragung. Laufende Schritte
 # werden abgebrochen; danach endet der (versteckte) PowerShell-Prozess sicher.
+$script:wasMaximized = $false
+$form.Add_Resize({ if ($form.WindowState -ne 'Minimized') { $script:wasMaximized = $form.WindowState -eq 'Maximized' } })
+$form.Add_Load({
+    if ($Preview) { return }
+    try { Set-LauncherWindow $form (Get-LauncherOptions) ([Math]::Max(1, $hostPage.Top / 128.0)) } catch { Write-LauncherLog "Fenstergröße: $($_.Exception.Message)" }
+})
+$form.Add_FormClosing({
+    if ($Preview) { return }
+    try {
+        Save-LauncherWindow $form $script:wasMaximized
+        $dir = $gameBox.Text.Trim()
+        if ($dir -and (Test-Path -LiteralPath (Join-Path $dir 'alut.dll'))) {
+            Set-LauncherOptions @{ GameDir = $(if ($dir -eq (Find-GameDir $steam)) { '' } else { $dir }) }
+        }
+    } catch {}
+})
 $form.Add_FormClosing({ $script:launcherClosing=$true; $script:transferCancel = $true; Stop-LauncherUpdateJob; Close-LauncherLobby; if(-not $Preview){Write-LauncherLog 'Launcher geschlossen'}; Stop-LauncherInternet })
 $form.Add_FormClosed({
 	$timer.Stop(); $timer.Dispose()

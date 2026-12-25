@@ -2,8 +2,17 @@
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-function Stop-LauncherGameForStart($Tick = $null) {
+# Darf ein laufendes TF3 jetzt geschlossen werden? Vorher fragen, bevor etwas abgebaut oder gesendet wird.
+function Test-LauncherGameCloseAllowed {
+    # Ohne Oberfläche (Tests) gibt es den Schalter nicht, dann wird wie bisher geschlossen.
+    if(-not (Test-GameRunning) -or -not ($confirmCloseBox -and $confirmCloseBox.Checked)){return $true}
+    $answer=[Windows.Forms.MessageBox]::Show("Transport Fever 3 läuft noch. Nicht gespeicherter Fortschritt geht beim Beenden verloren.`r`n`r`nSpiel jetzt beenden?",'TF3 beenden?','YesNo','Warning','Button2')
+    return $answer -eq 'Yes'
+}
+
+function Stop-LauncherGameForStart($Tick = $null, [switch]$Confirmed) {
     if(-not (Test-GameRunning)){return}
+    if(-not $Confirmed -and -not (Test-LauncherGameCloseAllowed)){throw 'Abgebrochen.'}
     if(-not $Tick){$Tick={param($text,$done,$total) Write-LauncherLog $text; [Windows.Forms.Application]::DoEvents(); return $false}}
     # Stop-GameForResync also has a $tick parameter; capture a different name so
     # PowerShell's dynamic scope cannot turn this callback into a recursive call.

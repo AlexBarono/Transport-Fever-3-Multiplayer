@@ -15,6 +15,10 @@ $script:lobbyPreparing = $false
 $script:presence = $null
 $script:lobbyLoadSeen = $false
 
+function Invoke-LauncherSignal {
+    if($soundBox.Checked){[System.Media.SystemSounds]::Exclamation.Play()}
+}
+
 function Register-LobbyInputEvents {
     foreach($field in @($ipBox,$portBox,$gameBox)){
         $field.Add_TextChanged({
@@ -78,7 +82,12 @@ function Get-LauncherResyncReason($Values) {
 
 function Start-BothGames {
     if (-not (Test-LobbyCanStart)) { return }
+    # Erst fragen und schließen, dann den Mitspieler starten lassen.
+    if (-not (Test-LauncherGameCloseAllowed)) { Write-LauncherLog 'Nicht gestartet: TF3 läuft noch.'; return }
     try {
+        $script:lobbyPreparing=$true
+        try { Stop-LauncherGameForStart -Confirmed } finally { $script:lobbyPreparing=$false }
+        if (-not (Test-LobbyCanStart)) { return }
         $session = Get-LaunchSession $gameBox.Text.Trim() $steam -Installed
         if ($session.SessionId -ne $script:lobbySession) { throw 'Die vorbereitete Sitzung hat sich geändert. Spielstand erneut bereitstellen.' }
         $script:lobbyStart = [Guid]::NewGuid().ToString('N')
@@ -115,6 +124,7 @@ function Update-LauncherLobby {
             switch ($command) {
                 'READY' {
                     $script:lobbyPeerReady=$true
+                    Invoke-LauncherSignal
                     Write-LauncherLog 'Mitspieler bereit: Spielstand geprüft, gespeichert und Multiplayer eingerichtet. Du kannst jetzt beide Spiele starten.'
                 }
                 'START' {
@@ -124,6 +134,7 @@ function Update-LauncherLobby {
                         $script:lobbyPreparing=$true; Update-Fields
                         $session=Get-LaunchSession $gameBox.Text.Trim() $steam -Installed
                         if ($session.SessionId -ne $script:lobbySession) { throw 'Die Sitzung hat sich seit der Übertragung geändert.' }
+                        Invoke-LauncherSignal
                         Start-LauncherGame
                         $script:lobbyStarted=$argument; $script:lobbyPhase='started'; $script:lobbyStartTime=[DateTime]::UtcNow
                         $script:lobby.Send('STARTED',$argument)
@@ -137,8 +148,20 @@ function Update-LauncherLobby {
                 'STARTED' {
                     if ($script:lobbyPhase -eq 'starting' -and $argument -eq $script:lobbyStart) {
                         try { $script:lobbyPreparing=$true; Start-LauncherGame; $script:lobbyPhase='started'; Write-LauncherLog 'Beide Spiele starten und laden den gemeinsamen Spielstand automatisch.' }
-                        catch { $script:lobbyPhase='error'; $script:lobbyError=$_.Exception.Message; Write-LauncherLog "Gastgeber-Spielstart fehlgeschlagen: $($_.Exception.Message)" }
+                        catch {
+                            $script:lobbyPhase='error'; $script:lobbyError=$_.Exception.Message; Write-LauncherLog "Gastgeber-Spielstart fehlgeschlagen: $($_.Exception.Message)"
+                            $script:lobby.Send('ERROR','Spielstart beim Gastgeber fehlgeschlagen. TF3 bitte wieder beenden.')
+                        }
                         finally { $script:lobbyPreparing=$false }
+                    }
+                }
+                'DESYNC' {
+                    if (Test-GameRunning) {
+                        $values=Read-ProxyStatusValues (Join-Path $gameBox.Text.Trim() 'alut_proxy.status')
+                        if (-not $script:desyncMemory.Done -or $script:desyncMemory.Pid -ne $values.pid) {
+                            $script:desyncMemory.Pid=$values.pid
+                            Invoke-LauncherDesync 'der Mitspieler meldet einen Desync'
+                        }
                     }
                 }
                 'RESYNC' {
@@ -187,7 +210,8 @@ function Update-LauncherLobby {
             } catch {
                 if ($connection) { $connection.Close() }
                 $script:lobbyPhase='error'; $script:lobbyError=$_.Exception.Message
-                Write-LauncherLog "Spielstand konnte nicht vorbereitet werden: $($_.Exception.Message). Adresse oder Spielordner korrigieren; bei Versionsfehlern beide Launcher aktualisieren. Danach links Beitreten erneut auswählen."
+                if($script:lobbyError -eq 'Abgebrochen.'){$script:lobbyError='TF3 läuft noch. Spiel beenden und links Beitreten erneut wählen.'; Write-LauncherLog $script:lobbyError}
+                else{Write-LauncherLog "Spielstand konnte nicht vorbereitet werden: $($_.Exception.Message). Adresse oder Spielordner korrigieren; bei Versionsfehlern beide Launcher aktualisieren. Danach links Beitreten erneut auswählen."}
             } finally { $script:lobbyPreparing=$false }
         }
     }
@@ -215,6 +239,9 @@ function Update-LauncherLobby {
         Write-LauncherLog 'TF3 wurde beendet. Für die nächste Sitzung stellt der Gastgeber den Spielstand erneut bereit.'
         Close-LauncherLobby
     }
+    # Einstellung "Spiel automatisch starten": der Gastgeber startet beide, sobald der Mitspieler bereit ist.
+    # Nie von selbst starten, solange TF3 läuft.
+    if ($autoStartBox.Checked -and (Test-LobbyCanStart) -and -not (Test-GameRunning)) { Start-BothGames }
     Update-AutomaticInternetHost
     if($hostRadio.Checked -and -not $script:presence -and -not $script:lobby -and $script:lobbyPhase -eq 'idle' -and ($connectionMode.SelectedIndex -eq 1 -or $script:internetRole -eq 'host')){
         try {

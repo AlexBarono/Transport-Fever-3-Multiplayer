@@ -158,6 +158,7 @@ function gui.step(env, g, now)
 	end
 	-- v35: in-game resync. The launcher asks through the DLL; nobody has to leave the game.
 	gui.resync_load(env, g, getenv)
+	gui.desync_request(env, g, getenv)
 	-- v40: world differences are diagnostic only; save_request handles explicit clicks.
 	gui.save_request(env, g, getenv, role)
 	-- A common-tick intent freezes simulation time at its barrier until both results exist.
@@ -253,7 +254,17 @@ function gui.save_request(env, g, getenv, role)
 	end
 end
 
-function gui.save_now(env, label, reason)
+--- The launcher's desync guard: both games save their own state before they are closed
+-- (TF3MP_DESYNC=<n>). Unlike a resync request nothing is told to the partner.
+gui.DESYNC_SAVE = "TF3MP-Desync"
+function gui.desync_request(env, g, getenv)
+	local n = getenv("TF3MP_DESYNC")
+	if type(n) ~= "string" or not n:match("^%d+$") or g.desync_req == n then return end
+	g.desync_req = n
+	gui.save_now(env, "after a desync", "desync", gui.DESYNC_SAVE)
+end
+
+function gui.save_now(env, label, reason, save_as)
 	local found, save = pcall(function() return env.app.saveGame end)
 	-- Run 35: TF3's bindings hand out app.saveGame as a table, which is called like a function.
 	local kind = type(save)
@@ -262,7 +273,7 @@ function gui.save_now(env, label, reason)
 			"); for 'Neu abgleichen' save by hand")
 		return
 	end
-	local name = gui.RESYNC_SAVE
+	local name = save_as or gui.RESYNC_SAVE
 	-- Not the map editor; skipSetName keeps the player's own name for the next save.
 	local ok, err = pcall(save, name, function() logger.info("resync: saved '" .. name .. "' " .. label) end, false, true)
 	if ok then

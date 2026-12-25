@@ -19,11 +19,12 @@ local timeline = require("/mp_probe/timeline.lua")
 local hold = require("/mp_probe/hold.lua")
 local wire = require("/mp_probe/wire.lua")
 local economy = require("/mp_probe/economy.lua")
+local money_log = require("/mp_probe/money_log.lua")
 
 local main = {}
 
 --- Bump to re-run the one-time probe in a savegame that already ran it.
-main.PROBE_VERSION = 74
+main.PROBE_VERSION = 75
 main.SNAPSHOT_EVERY = 300
 --- Depth and line budget for the structure dump of the first event of each kind.
 main.EVENT_PARAM_DEPTH = 7
@@ -1627,8 +1628,13 @@ function main.sync_tick(env, s)
 		main.journal_test(env)
 	end
 	if role ~= "host" and role ~= "client" then return end
+	money_log.tick(env, ss, role, gt, { seq = s.timeline and s.timeline.last or 0, busy = main.money_busy(s), adj = ss.adj or 0 })
 	if sync.at_checkpoint(gt) then
 		local k = sync.checkpoint_of(gt)
+		if ss.money_k ~= k then
+			ss.money_k = k
+			money_log.checkpoint(env, ss, k, gt)
+		end
 		if k ~= (ss.capture_k or ss.own_k) and not ss.world_pending then
 			local values, failed, job = sync.values(env, gt, true)
 			values.ck = k

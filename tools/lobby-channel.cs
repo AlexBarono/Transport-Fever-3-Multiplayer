@@ -36,6 +36,7 @@ namespace TF3MP {
         bool Allowed(string command, string argument, bool fromHost) {
             if (command == "PING" || command == "PONG" || command == "READY") return argument == "" && (command != "READY" || !fromHost);
             if (command == "START" || command == "RESYNC") return fromHost && ValidId(argument);
+            if (command == "DESYNC") return ValidId(argument);
             if (command == "STARTED") return !fromHost && ValidId(argument);
             if (command == "ERROR") return argument.Length <= 800 && argument.IndexOfAny(new char[] {'\r','\n','|'}) < 0;
             return false;

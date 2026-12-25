@@ -6,8 +6,8 @@ $Card=[Drawing.ColorTranslator]::FromHtml('#1D2836');$TextColor=[Drawing.ColorTr
 $Muted=[Drawing.ColorTranslator]::FromHtml('#AFBDCF');$Accent=[Drawing.ColorTranslator]::FromHtml('#60CDFF')
 $script:launcherPage='session';$script:layoutBusy=$false
 $form=New-Object Windows.Forms.Form
-$componentVersions='Probe v74 / Bridge v17'
-$releaseVersion='0.73.0'
+$componentVersions='Probe v75 / Bridge v18'
+$releaseVersion='0.74.0'
 $displayVersion="v$(Get-LauncherPackageVersion $Root) ($releaseVersion)"
 $form.Text="Transport Fever 3 | Multiplayer $displayVersion"
 $area=Get-LauncherWorkingArea
@@ -45,7 +45,7 @@ $side=New-Panel $form 0 0 232 $form.ClientSize.Height $Sidebar;$side.Dock='Left'
 $sideFooter=New-Panel $side 0 0 232 44 $Sidebar;$sideFooter.Dock='Bottom'
 New-Label $sideFooter ($componentVersions.Replace(' / ', " ($releaseVersion) / ")) 16 12 208 22 9 $Muted|Out-Null
 $sideBody=New-Panel $side 0 0 232 650 $Sidebar;$sideBody.Dock='Fill';$sideBody.AutoScroll=$true
-$sideBody.AutoScrollMinSize=New-Object Drawing.Size(210,636)
+$sideBody.AutoScrollMinSize=New-Object Drawing.Size(210,688)
 $sideBody.BringToFront()
 New-Label $sideBody 'TF3' 24 24 184 40 24 $TextColor|Out-Null
 New-Label $sideBody 'MULTIPLAYER' 26 70 182 24 10 $Accent|Out-Null
@@ -54,10 +54,11 @@ $navJoin=New-Button $sideBody 'Beitreten' 16 180 192 44
 $navFriends=New-Button $sideBody 'Freunde' 16 232 192 44
 $navGuide=New-Button $sideBody 'Anleitung' 16 284 192 44
 $navTest=New-Button $sideBody 'Testlabor' 16 336 192 44
-New-Label $sideBody 'VERSIONEN' 24 408 184 20 9 $Muted|Out-Null
-$updateCheck=New-Button $sideBody 'Auf Updates prüfen' 16 436 192 44
-$updateZip=New-Button $sideBody 'Update aus ZIP' 16 488 192 36
-$updateStatus=New-Label $sideBody 'Aktualisieren, ohne Dateien von Hand auszutauschen.' 24 540 176 86 9 $Muted
+$navOptions=New-Button $sideBody 'Einstellungen' 16 388 192 44
+New-Label $sideBody 'VERSIONEN' 24 460 184 20 9 $Muted|Out-Null
+$updateCheck=New-Button $sideBody 'Auf Updates prüfen' 16 488 192 44
+$updateZip=New-Button $sideBody 'Update aus ZIP' 16 540 192 36
+$updateStatus=New-Label $sideBody 'Aktualisieren, ohne Dateien von Hand auszutauschen.' 24 592 176 86 9 $Muted
 
 $sessionPage=New-Panel $workspace 0 0 880 980 $Background;$sessionPage.Dock='Fill';$sessionPage.AutoScroll=$true
 $sessionBody=New-Panel $sessionPage 0 0 880 1004 $Background
@@ -158,12 +159,64 @@ $check=New-Button $sessionBody 'Details prüfen' ($bodyWidth-300) 708 144 36;$ch
 $remove=New-Button $sessionBody 'Mod entfernen' ($bodyWidth-144) 708 144 36;$remove.Anchor='Top, Right'
 $issueLabel=New-Label $sessionBody '' 0 758 $bodyWidth 24 9 ([Drawing.ColorTranslator]::FromHtml('#FFCA80'));Stretch-Row $issueLabel
 New-Label $sessionBody 'Sitzung & Protokoll' 0 792 250 28 13|Out-Null
-$reportConsent=New-Object Windows.Forms.CheckBox;$reportConsent.Text='Fehlerberichte senden';$reportConsent.SetBounds(262,794,($bodyWidth-262),26);$reportConsent.ForeColor=$Muted;$reportConsent.Anchor='Top, Left, Right'
-$reportConsent.Visible=[bool]$script:LogReportUrl;$reportConsent.Checked=[bool](Get-LogReportConsent);$sessionBody.Controls.Add($reportConsent)
-$reportConsent.Add_Click({Set-LogReportConsent $reportConsent.Checked})
 $out=New-Object Windows.Forms.TextBox;$out.SetBounds(0,832,$bodyWidth,148);$out.Anchor='Top, Bottom, Left, Right'
 $out.Multiline=$true;$out.ReadOnly=$true;$out.ScrollBars='Vertical';$out.BorderStyle='FixedSingle'
 $out.BackColor=$Card;$out.ForeColor=$Muted;$out.Font=New-Object Drawing.Font('Consolas',9);$sessionBody.Controls.Add($out)
+
+$optionsPage=New-Panel $workspace 0 0 880 850 $Background;$optionsPage.Dock='Fill';$optionsPage.AutoScroll=$true;$optionsPage.Visible=$false
+$optionsBody=New-Panel $optionsPage 0 0 880 1140 $Background
+New-Label $optionsBody 'Einstellungen' 0 0 680 44 25|Out-Null
+New-Label $optionsBody 'Gilt für diesen PC und wird sofort gespeichert.' 2 54 680 28 11 $Muted|Out-Null
+$options=Get-LauncherOptions
+$script:optionY=92
+function New-OptionHeading($text){New-Label $optionsBody $text 0 ($script:optionY+6) 680 22 9 $Accent|Out-Null;$script:optionY+=34}
+function New-Option($text,$hint,$checked){
+    $box=New-Object Windows.Forms.CheckBox;$box.Text=$text;$box.SetBounds(2,$script:optionY,676,26);$box.Anchor='Top, Left, Right'
+    $box.ForeColor=$TextColor;$box.Font=New-Object Drawing.Font('Segoe UI',11);$box.Checked=[bool]$checked;$optionsBody.Controls.Add($box)
+    $label=New-Label $optionsBody $hint 22 ($script:optionY+28) 656 22 9 $Muted;Stretch-Row $label
+    $script:optionY+=60;return $box
+}
+New-OptionHeading 'SPIELSTART'
+$autoStartBox=New-Option 'Spiel automatisch starten' 'Als Gastgeber: beide Spiele starten, sobald der Mitspieler den Spielstand hat.' $options.AutoStart
+$minimizeBox=New-Option 'Launcher beim Spielstart minimieren' 'Er läuft im Hintergrund weiter und darf nicht geschlossen werden.' $options.Minimize
+New-OptionHeading 'SITZUNG'
+$soundBox=New-Option 'Ton bei Ereignissen' 'Wenn der Mitspieler bereit ist, das Spiel startet oder ein Desync erkannt wird.' $options.Sound
+$desyncBox=New-Option 'Desync-Schutz' 'Bei schwerem Fehler speichern beide PCs und beenden TF3, auch wenn nur einer das einschaltet.' $options.DesyncGuard
+$trimBox=New-Option 'Alte Desync-Stände aufräumen' 'Nur die letzten 5 Kopien TF3MP-Desync-... bleiben liegen.' $options.TrimDesyncSaves
+New-OptionHeading 'FENSTER'
+New-Label $optionsBody 'Fenstergröße' 2 ($script:optionY+3) 150 24 11|Out-Null
+$sizeValues=@('Auto','Kompakt','Standard','Gross')
+$sizeBox=New-Object Windows.Forms.ComboBox;$sizeBox.DropDownStyle='DropDownList';$sizeBox.SetBounds(160,$script:optionY,220,30)
+$sizeBox.BackColor=$Card;$sizeBox.ForeColor=$TextColor;$sizeBox.FlatStyle='Flat';$optionsBody.Controls.Add($sizeBox)
+[void]$sizeBox.Items.AddRange(@('Automatisch','Kompakt (980 x 720)','Standard (1160 x 860)','Groß (1400 x 1000)'))
+$sizeBox.SelectedIndex=[Math]::Max(0,[Array]::IndexOf($sizeValues,$options.WindowSize))
+$sizeHint=New-Label $optionsBody 'Wirkt sofort. Automatisch nimmt die gemerkte Größe.' 22 ($script:optionY+34) 656 22 9 $Muted;Stretch-Row $sizeHint
+$script:optionY+=66
+$rememberBox=New-Option 'Größe und Position merken' 'Beim nächsten Start steht das Fenster wieder dort.' $options.RememberWindow
+$maximizedBox=New-Option 'Maximiert starten' 'F11 wechselt jederzeit zwischen maximiert und normal.' $options.StartMaximized
+New-OptionHeading 'SICHERHEIT UND SPEICHERPLATZ'
+$confirmCloseBox=New-Option 'Vor dem Beenden von TF3 nachfragen' 'Bevor der Launcher ein laufendes Spiel für eine neue Sitzung schließt.' $options.ConfirmClose
+$cleanLogsBox=New-Option 'Alte Protokolle aufräumen' 'Beim Start: Messprotokolle nach 14 Tagen löschen, großes alut_proxy.log beiseitelegen.' $options.CleanLogs
+New-OptionHeading 'UPDATES UND DATENSCHUTZ'
+$updateOnStartBox=New-Option 'Beim Start nach Updates suchen' 'Installiert wird erst nach deinem Klick.' $options.CheckUpdates
+$reportConsent=New-Option 'Fehlerberichte senden' 'Geschwärzte Protokolle nach jeder Runde an die Entwickler.' (Get-LogReportConsent)
+$reportConsent.Visible=[bool]$script:LogReportUrl
+$reportConsent.Add_Click({Set-LogReportConsent $reportConsent.Checked})
+function Save-LauncherOptionBoxes {
+    Set-LauncherOptions @{AutoStart=$autoStartBox.Checked;Minimize=$minimizeBox.Checked;Sound=$soundBox.Checked;DesyncGuard=$desyncBox.Checked
+        TrimDesyncSaves=$trimBox.Checked;CheckUpdates=$updateOnStartBox.Checked;RememberWindow=$rememberBox.Checked;StartMaximized=$maximizedBox.Checked
+        ConfirmClose=$confirmCloseBox.Checked;CleanLogs=$cleanLogsBox.Checked;WindowSize=$sizeValues[$sizeBox.SelectedIndex]}
+}
+foreach($box in @($autoStartBox,$minimizeBox,$soundBox,$desyncBox,$trimBox,$updateOnStartBox,$rememberBox,$maximizedBox,$confirmCloseBox,$cleanLogsBox)){
+    $box.Add_Click({Save-LauncherOptionBoxes})
+}
+$sizeBox.Add_SelectionChangeCommitted({
+    Save-LauncherOptionBoxes
+    if($sizeBox.SelectedIndex -gt 0){
+        $choice=Get-LauncherOptions;$choice.StartMaximized=$false
+        Set-LauncherWindow $form $choice ([Math]::Max(1,$hostPage.Top/128.0))
+    }
+})
 
 $friendsPage=New-Panel $workspace 0 0 880 850 $Background;$friendsPage.Dock='Fill';$friendsPage.AutoScroll=$true;$friendsPage.Visible=$false
 $friendsBody=New-Panel $friendsPage 0 0 880 860 $Background
@@ -225,6 +278,10 @@ AKTUALISIEREN
 
 Spiel und gemeinsame Sitzung beenden. Links Auf Updates prüfen und anschließend die angebotene Version installieren. Der Launcher startet danach neu. Update aus ZIP ist zusätzlich verfügbar. Beide PCs benötigen dieselbe Paketversion.
 
+EINSTELLUNGEN
+
+Links Einstellungen: Spielstart, Desync-Schutz, Töne, Fenstergröße, Aufräumen, Updatesuche und Fehlerberichte.
+
 WENN ETWAS NICHT KLAPPT
 
 • Beide PCs verwenden dieselbe Version und denselben geteilten Spielstand.
@@ -246,13 +303,13 @@ function Update-LauncherActionRows {
 function Resize-LauncherPages {
     if($script:layoutBusy -or $form.IsDisposed){return};$script:layoutBusy=$true
     $scale=[Math]::Max([double]1,[double]($hostPage.Top/128.0))
-    try{foreach($pair in @(@($sessionPage,$sessionBody,1004),@($friendsPage,$friendsBody,860))){
+    try{foreach($pair in @(@($sessionPage,$sessionBody,1004),@($optionsPage,$optionsBody,1140),@($friendsPage,$friendsBody,860))){
         $pair[1].Width=[Math]::Max([int](680*$scale),$pair[0].ClientSize.Width)
         $pair[1].Height=[Math]::Max([int]($pair[2]*$scale),$pair[0].ClientSize.Height)
     };Update-LauncherActionRows}finally{$script:layoutBusy=$false}
 }
 $form.Add_Resize({Resize-LauncherPages});$workspace.Add_Resize({Resize-LauncherPages})
-$sessionPage.Add_Resize({Resize-LauncherPages});$friendsPage.Add_Resize({Resize-LauncherPages})
+$sessionPage.Add_Resize({Resize-LauncherPages});$friendsPage.Add_Resize({Resize-LauncherPages});$optionsPage.Add_Resize({Resize-LauncherPages})
 $form.AcceptButton=$primary
 $tooltips=New-Object Windows.Forms.ToolTip;$tooltips.ShowAlways=$true
 $tooltips.SetToolTip($copyAddress,'Die Einladung ist verfügbar, sobald die Verbindung vorbereitet wurde.')

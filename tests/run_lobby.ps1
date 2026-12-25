@@ -7,6 +7,11 @@ foreach($fn in $ast.FindAll({param($node) $node -is [Management.Automation.Langu
 . (Join-Path $root 'launcher\view.ps1')
 . (Join-Path $root 'launcher\lobby-ui.ps1')
 $Preview=$false
+# The developer's own settings must not change the test.
+$autoStartBox.Checked=$false
+$minimizeBox.Checked=$false
+$soundBox.Checked=$false
+$confirmCloseBox.Checked=$false
 $form.Show(); [Windows.Forms.Application]::DoEvents()
 $passed=0
 function Check($ok,$message){if(-not $ok){throw $message}; $script:passed++}
