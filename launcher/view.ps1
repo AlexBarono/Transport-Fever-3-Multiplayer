@@ -6,8 +6,8 @@ $Card=[Drawing.ColorTranslator]::FromHtml('#1D2836');$TextColor=[Drawing.ColorTr
 $Muted=[Drawing.ColorTranslator]::FromHtml('#AFBDCF');$Accent=[Drawing.ColorTranslator]::FromHtml('#60CDFF')
 $script:launcherPage='session';$script:layoutBusy=$false
 $form=New-Object Windows.Forms.Form
-$componentVersions='Probe v76 / Bridge v18'
-$releaseVersion='0.75.0'
+$componentVersions='Probe v77 / Bridge v18'
+$releaseVersion='0.76.0'
 $displayVersion="v$(Get-LauncherPackageVersion $Root) ($releaseVersion)"
 $form.Text="Transport Fever 3 | Multiplayer $displayVersion"
 $area=Get-LauncherWorkingArea

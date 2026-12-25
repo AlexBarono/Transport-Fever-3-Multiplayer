@@ -20,7 +20,9 @@ param(
 	[int]$Port = 47800,
 	[double]$Minutes = 12,
 	[string]$LogFile = '',
-	[ValidateRange(1, 3600)][int]$ReplayTimeoutSeconds = 180
+	[ValidateRange(1, 3600)][int]$ReplayTimeoutSeconds = 180,
+	# Zum Nachstellen eines Fehlers: diese Bauzeilen (eine je Zeile) gehen ans Spiel, sobald es 20 s läuft.
+	[string]$ReplayFile = ''
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'transport.ps1')
@@ -111,6 +113,10 @@ $replayDone = 0
 $replayRound = 0
 $replayFailure = $null
 $replayProgressAt = 0
+if ($ReplayFile) {
+	foreach ($l in (Get-Content -LiteralPath $ReplayFile -Encoding UTF8)) { if ($l.Trim()) { [void]$replay.Add($l.Trim()) } }
+	$replayRound = 1; $replayCount = $replay.Count
+}
 
 function Client-Gt {
 	if (-not $client) { return 0 }
@@ -190,6 +196,7 @@ while ((Now) -lt $deadline -and -not $replayFailure) {
 				Log "game speed state: $($packet.Substring(18))"
 			}
 			$client = $s
+			if ($null -eq $replayAfterGt -and $replay.Count -gt 0) { $replayAfterGt = [double]$s['gt'] + 20000 }
 			if (-not $t0) {
 				$t0 = Now
 				$hostReg = @{ speed = [double]$client['speed']; ver = [double]$client['ver']; by = 'host' }

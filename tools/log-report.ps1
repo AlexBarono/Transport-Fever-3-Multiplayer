@@ -59,8 +59,14 @@ function Get-LogReportSession([string]$GameDir) {
     $path = Join-Path $GameDir 'alut_proxy.ini'
     if (-not (Test-Path -LiteralPath $path)) { return $null }
     $ini = Get-Content -LiteralPath $path -Raw
-    if ($ini -notmatch '(?m)^\s*mode\s*=\s*(host|client)\s*$') { return $null }
+    if ($ini -notmatch '(?m)^\s*mode\s*=\s*(host|client|loopback)\s*$') { return $null }
     $role = $matches[1].ToLowerInvariant()
+    # Testlabor: gleicher Bericht wie im Spiel zu zweit, unter einer festen Testkennung (7e57 = Test).
+    $test = if ($ini -match '(?m)^\s*test\s*=\s*(samespot|fakehost)\s*$') { $matches[1].ToLowerInvariant() } elseif ($role -eq 'loopback') { 'loopback' }
+    if ($test) {
+        $number = @{ loopback = 1; samespot = 2; fakehost = 3 }[$test]
+        return @{ Role = $(if ($role -eq 'client') { 'client' } else { 'host' }); Id = ''; Session = ('7e57{0:x12}' -f $number) }
+    }
     if ($ini -match '(?m)^\s*test\s*=\s*\S') { return $null }
     if ($ini -notmatch '(?m)^\s*id\s*=\s*([0-9a-fA-F]{32,64})\s*$') { return $null }
     $id = $matches[1]

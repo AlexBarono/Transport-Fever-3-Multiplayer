@@ -646,7 +646,8 @@ function Install-LauncherSettings {
 		$port = $portBox.Text.Trim()
 		if ($port -notmatch '^\d+$' -or [int]$port -lt 1024 -or [int]$port -gt 65535) { throw 'Der Port muss eine Zahl zwischen 1024 und 65535 sein (Standard 47800).' }
 		$ip = $ipBox.Text.Trim()
-		if ($mode -eq 'client') { $endpoint = Resolve-LauncherEndpoint $ip $port; $ip = $endpoint.Address; $port = $endpoint.Port; if(-not $endpoint.Internet) { $ipBox.Text=$ip }; $portBox.Text="$port" }
+		# Der simulierte Gastgeber läuft immer auf diesem PC; eine frühere Internetsitzung ändert daran nichts.
+		if ($mode -eq 'client' -and $test -ne 'fakehost') { $endpoint = Resolve-LauncherEndpoint $ip $port; $ip = $endpoint.Address; $port = $endpoint.Port; if(-not $endpoint.Internet) { $ipBox.Text=$ip }; $portBox.Text="$port" }
 		Assert-LauncherInternetMode $mode ([int]$port) $test
 		$parsed = $null
 		if ($mode -eq 'client' -and -not [System.Net.IPAddress]::TryParse($ip, [ref]$parsed)) { throw 'Bitte die IP-Adresse des Gastgebers eingeben, z. B. 192.168.1.10.' }
@@ -726,6 +727,7 @@ $check.Add_Click({
 	try {
 		if ($fakeRadio.Checked) {
 			$hostLog = Join-Path $env:TEMP "tf3mp-fake-$($portBox.Text.Trim()).log"
+			if (-not (Test-Path -LiteralPath $hostLog)) { throw "Noch keine Testdaten: Der simulierte Gastgeber wurde nicht gestartet. Zuerst 'Test starten' klicken." }
 			$hostLines = Read-SameSpotLines $hostLog
 			$gameLines = @()
 			try { $gameLines = Read-SameSpotLines (Find-SameSpotLog $steam) } catch {}

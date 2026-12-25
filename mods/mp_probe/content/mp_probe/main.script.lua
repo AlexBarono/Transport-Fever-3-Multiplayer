@@ -24,7 +24,7 @@ local money_log = require("/mp_probe/money_log.lua")
 local main = {}
 
 --- Bump to re-run the one-time probe in a savegame that already ran it.
-main.PROBE_VERSION = 76
+main.PROBE_VERSION = 77
 main.SNAPSHOT_EVERY = 300
 --- Depth and line budget for the structure dump of the first event of each kind.
 main.EVENT_PARAM_DEPTH = 7
@@ -617,7 +617,11 @@ function main.replay_data(env, data, state, player, number)
 		return ok, message
 	end
 	if ok and has_gates then main.weld_copy(env, data, state, player) end
-	if ok then main.apply_node_configs(env, data, player) end
+	if ok then
+		main.apply_node_configs(env, data, player)
+		-- Local test replays run outside the network steps; check them here like a partner's build.
+		main.verify_segments(env, data, state)
+	end
 	return ok, message
 end
 
@@ -1643,7 +1647,17 @@ function main.sync_tick(env, s)
 		s.journal_test = main.PROBE_VERSION
 		main.journal_test(env)
 	end
-	if role ~= "host" and role ~= "client" then return end
+	if role ~= "host" and role ~= "client" then
+		-- The echo test has nobody to compare with, but logs money like a two-player game.
+		if role == "loopback" then
+			money_log.tick(env, ss, role, gt, { seq = 0, busy = main.money_busy(s), adj = 0 })
+			if sync.at_checkpoint(gt) and ss.money_k ~= sync.checkpoint_of(gt) then
+				ss.money_k = sync.checkpoint_of(gt)
+				money_log.checkpoint(env, ss, ss.money_k, gt)
+			end
+		end
+		return
+	end
 	money_log.tick(env, ss, role, gt, { seq = s.timeline and s.timeline.last or 0, busy = main.money_busy(s), adj = ss.adj or 0 })
 	if sync.at_checkpoint(gt) then
 		local k = sync.checkpoint_of(gt)

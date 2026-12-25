@@ -1,6 +1,6 @@
 # Projektplan und Aufbau
 
-**v76 (0.75.0) · Bridge v18 · 25. Dezember 2026**
+**v77 (0.76.0) · Bridge v18 · 25. Dezember 2026**
 
 Das erste Ziel ist eine verlässliche Sitzung für zwei Windows-PCs mit einer gemeinsamen Firma. Wer spielen möchte, findet die [Anleitung und Funktionsübersicht](../README.md) im Hauptverzeichnis. Die [Roadmap](roadmap.md) enthält die offenen Aufgaben mit Prüfkriterien. Der [Forschungsplan von v31](plan-v31.md) erklärt die frühen Entwurfsentscheidungen.
 
