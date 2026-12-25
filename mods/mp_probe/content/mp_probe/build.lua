@@ -2289,6 +2289,11 @@ function build.split_constructions(data)
 	return streets, constructions
 end
 
+--- The game's own tool places a stop right at the end of a street segment, the same stop sent as
+-- a SimpleProposal is refused there ("Bau nicht möglich": param 0.987, built at 0.9). A refused
+-- stop is moved inwards, the smallest step first so later commands still find it near its position.
+build.STOP_END_MARGINS = { 0.02, 0.035, 0.05, 0.1 }
+
 function build.replay(env, data, opts)
 	opts = opts or {}
 	local log = opts.log or function() end
@@ -2332,6 +2337,31 @@ function build.replay(env, data, opts)
 		last_ok, last_message = replay_once(env, data, opts)
 		if last_ok then return true, last_message .. " (stops/signals numbered " .. numbering .. ")" end
 		log("stops/signals numbered " .. numbering .. ": " .. tostring(last_message))
+	end
+	if tostring(last_message):find("nothing built", 1, true) then
+		local sent = {}
+		for i, o in ipairs(data.objects) do sent[i] = o.param end
+		local previous = {}
+		for i, p in ipairs(sent) do previous[i] = p end
+		for _, margin in ipairs(build.STOP_END_MARGINS) do
+			local moved = false
+			for i, o in ipairs(data.objects) do
+				local model = type(o.model) == "string" and o.model:find("/stations/street/", 1, true)
+				if not o.entity and model and sent[i] then
+					o.param = math.min(math.max(sent[i], margin), 1 - margin)
+					if o.param ~= previous[i] then moved, previous[i] = true, o.param end
+				end
+			end
+			if moved then
+				local ok, message = replay_once(env, data, opts)
+				if ok then
+					return true, message .. " (stop moved " .. margin * 100 .. "% in from the segment end)"
+				end
+				log("stop " .. margin * 100 .. "% in from the segment end: " .. tostring(message))
+				last_message = message
+			end
+		end
+		for i, o in ipairs(data.objects) do o.param = sent[i] end
 	end
 	return last_ok, last_message
 end

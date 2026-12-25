@@ -33,6 +33,14 @@ try {
 
     $session = Get-LogReportSession $game
     Check ($session.Role -eq 'client' -and $session.Session -match '^[0-9a-f]{16}$' -and -not $id.Contains($session.Session)) 'Session grouping'
+    $testGame = Join-Path $env:TEMP ('tf3mp-testlab-' + [Guid]::NewGuid().ToString('N'))
+    [void][IO.Directory]::CreateDirectory($testGame)
+    foreach ($case in @(@('loopback', '', 'host', '7e57000000000001'), @('host', 'samespot', 'host', '7e57000000000002'), @('client', 'fakehost', 'client', '7e57000000000003'))) {
+        [IO.File]::WriteAllText((Join-Path $testGame 'alut_proxy.ini'), "[net]`r`nmode=$($case[0])`r`n$(if ($case[1]) { "test=$($case[1])`r`n" })")
+        $lab = Get-LogReportSession $testGame
+        Check ($lab.Role -eq $case[2] -and $lab.Session -eq $case[3]) "Test lab report session $($case[0]) $($case[1])"
+    }
+    Remove-Item -LiteralPath $testGame -Recurse -Force
     [IO.File]::WriteAllText((Join-Path $game 'test.ini'), '')
     $moneyLog = Join-Path $env:TEMP ('tf3mp-money-' + [Guid]::NewGuid().ToString('N') + '.txt')
     [IO.File]::WriteAllText($moneyLog, "a`nmoney: role=host gt=200 bal=5 d=1`nunrelated`n")

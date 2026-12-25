@@ -66,6 +66,11 @@ local function mock(options)
 		local full = m.payloads[c] or c.proposal
 		for _, id in ipairs(full.toRemove) do if id == 71042 then included = true end end
 		local critical = not included or options.reject == true
+		if options.end_margin then
+			for _, o in ipairs(full.proposal.edgeObjectsToAdd) do
+				if o.param < options.end_margin or o.param > 1 - options.end_margin then critical = true end
+			end
+		end
 		if callback then callback({ resultEntities = critical and {} or { 191256 }, resultProposalData = {
 			costs = critical and 0 or 100, errorState = { critical = critical,
 				messages = critical and { "Unexpected parcel on a segment" } or {} } } }, not critical) end
@@ -152,7 +157,17 @@ end)
 test("native rejection of the prepared stop is reported without a second execution", function()
 	local m = mock({ reject = true }); local ok, message, result = m.run()
 	assert(not ok and result.success == false and result.outcome.built == false, tostring(message))
-	assert(#m.sent == 1)
+	-- The recorded stop sits 1.1% from the end: one try as sent, one for each step further in.
+	assert(#m.sent == 1 + #build.STOP_END_MARGINS)
+end)
+
+test("a stop refused at the very end of its segment is built a little further in", function()
+	local m = mock({ end_margin = 0.03 }); local ok, message, result = m.run()
+	assert(ok and result.success and result.outcome.built, tostring(message))
+	assert(#m.sent == 3, #m.sent)
+	assert(m.sent[1].proposal.proposal.edgeObjectsToAdd[1].param == 0.011329205706715584)
+	assert(m.sent[3].proposal.proposal.edgeObjectsToAdd[1].param == 0.035)
+	assert(message:find("stop moved 3.5% in", 1, true), message)
 end)
 
 test("ordinary rail and construction commands bypass the stop-only composition", function()
@@ -195,7 +210,7 @@ test("opaque native commands execute the original build once without a preview n
 end)
 test("an opaque native rejection remains a rejection without speculative demolition", function()
 	local m=mock({opaque=true}); local ok,message,result=m.run()
-	assert(not ok and result.success==false and #m.sent==1 and m.helpers==0,tostring(message))
+	assert(not ok and result.success==false and #m.sent==1+#build.STOP_END_MARGINS and m.helpers==0,tostring(message))
 	assert(not tostring(message):find("attempt to index",1,true))
 end)
 

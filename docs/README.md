@@ -1,13 +1,13 @@
 # Dokumentation
 
-**v76 (0.75.0) · Bridge v18 · 25. Dezember 2026**
+**v77 (0.76.0) · Bridge v18 · 25. Dezember 2026**
 
 | Frage | Einstieg |
 | --- | --- |
 | Wie starten wir und was können wir gemeinsam spielen? | [Installation und Funktionsübersicht](../README.md) |
 | Wo finde ich die zuständige Datei und den Test? | [Projektplan und Architektur](plan.md) |
 | Was ist noch offen? | [Roadmap mit Zwei-PC-Testplan](roadmap.md) |
-| Was wurde zuletzt geändert? | [v76 – Kontrolle nachgebauter Straßen und Gleise](v76-release.md) |
+| Was wurde zuletzt geändert? | [v77 – Haltestellen am Straßenende, Protokolle im Testlabor](v77-release.md) |
 
 Die Berichte unten beschreiben den jeweiligen Versionsstand. Für die aktuelle Bedienung gilt die [Projektanleitung](../README.md).
 

@@ -2,12 +2,12 @@
 
 Zwei Spieler führen auf zwei Windows-PCs **eine gemeinsame Firma**. Der Gastgeber teilt einen Spielstand. Beide PCs simulieren die Karte lokal und tauschen Spielaktionen aus. Die Mod ist experimentell. Die Spielwelten können voneinander abweichen.
 
-Aktueller Stand: **Probe v76 / DLL v18** · **Version 0.75.0** · [Windows-Paket auf GitHub](https://github.com/AlexBarono/Transport-Fever-3-Multiplayer/releases/tag/v76)
+Aktueller Stand: **Probe v77 / DLL v18** · **Version 0.76.0** · [Windows-Paket auf GitHub](https://github.com/AlexBarono/Transport-Fever-3-Multiplayer/releases/tag/v77)
 
 | Ich möchte … | Hier anfangen |
 | --- | --- |
-| Zum ersten Mal spielen | Auf beiden PCs dieselbe Release-ZIP entpacken und `Start.bat` öffnen. Dann [über Internet](#ohne-vpn-starten-v76) oder [über VPN/LAN](#starten-über-euer-gemeinsames-vpn) verbinden. |
-| Die Mod aktualisieren | Spiel und Sitzung beenden. Im Launcher **Auf Updates prüfen** und **v76 installieren** wählen. |
+| Zum ersten Mal spielen | Auf beiden PCs dieselbe Release-ZIP entpacken und `Start.bat` öffnen. Dann [über Internet](#ohne-vpn-starten-v77) oder [über VPN/LAN](#starten-über-euer-gemeinsames-vpn) verbinden. |
+| Die Mod aktualisieren | Spiel und Sitzung beenden. Im Launcher **Auf Updates prüfen** und **v77 installieren** wählen. |
 | Am Code mitarbeiten | [Projektplan mit Architektur, Quelldateien und Tests](docs/plan.md) · [Entwicklungsumgebung](#entwickeln-und-prüfen) |
 | Einen Fehler untersuchen | [Offene Aufgaben und Testfälle](docs/roadmap.md) · [Dokumentationsindex](docs/README.md) |
 
@@ -30,6 +30,14 @@ Spielstände und Lobby-Befehle laufen im Internetmodus per TLS. Fremde UDP-Paket
 **Von v73 wechseln** – Auf beiden PCs das Spiel und die Sitzung beenden, im Launcher **Auf Updates prüfen** und **v74 installieren** wählen. Danach den Spielstand erneut teilen.
 
 [Alle Änderungen](docs/v74-release.md)
+
+## Neu in v77 (0.76.0)
+
+Haltestellen ganz am Ende eines Straßenstücks kommen jetzt beim Mitspieler an, und das Testlabor protokolliert wie eine echte Runde.
+
+**Von v76 wechseln** – Auf beiden PCs das Spiel und die Sitzung beenden, im Launcher **Auf Updates prüfen** und **v77 installieren** wählen. Danach den Spielstand erneut teilen.
+
+[Alle Änderungen](docs/v77-release.md)
 
 ## Neu in v76 (0.75.0)
 
@@ -140,9 +148,9 @@ Nach einem Steam-Update das Spiel schließen und mit dem Launcher eine frische g
 
 [Ältere Änderungen bis v61](docs/versionsverlauf.md) · [v62 und weitere Testberichte](docs/README.md)
 
-## Ohne VPN starten (v76)
+## Ohne VPN starten (v77)
 
-1. Beide verwenden dasselbe v76-Windows-Paket und öffnen `Start.bat`.
+1. Beide verwenden dasselbe v77-Windows-Paket und öffnen `Start.bat`.
 2. Gastgeber: **Internet ohne VPN** öffnen. Beim ersten Start ist eine temporäre öffentliche IPv6 vorausgewählt, sofern verfügbar. Später wird die letzte noch verfügbare Adresse mit ihrem Internetport wiederhergestellt; die Verbindung öffnet automatisch. Bei Bedarf eine andere Adresse auswählen. Der öffentliche Internetport ist standardmäßig **TCP 47801**.
 3. Der Launcher prüft die Windows-Regel und fordert die Routerfreigabe an. Falls Windows Administratorrechte verlangt, bestätigen. **Einladung kopieren** und nur dem Mitspieler geben. Bei gleicher öffentlicher Adresse und gleichem Port gilt sie auch nach Neustarts weiter. Routerfehler stehen im Protokoll. Bei IPv6 müssen beide Anschlüsse IPv6 unterstützen; bei IPv4 kann CGNAT/DS-Lite eine direkte Freigabe verhindern.
 4. Mitspieler: **Beitreten**, die vollständige Einladung einfügen. Der Launcher verbindet sich automatisch. **Löschen** leert das Feld und beendet eine noch wartende Verbindung.
@@ -153,7 +161,7 @@ Der Internetweg benötigt keinen Vermittlungsserver. Er ersetzt jedoch keine feh
 
 ## Starten über euer gemeinsames VPN
 
-1. Dasselbe v76-Windows-Paket auf beiden PCs öffnen und das VPN verbinden.
+1. Dasselbe v77-Windows-Paket auf beiden PCs öffnen und das VPN verbinden.
 2. Gastgeber: **VPN / LAN**, passende Adresse auswählen, **Adresse kopieren**. Der Wartekanal öffnet automatisch. Für VPN/LAN gilt weiter **TCP + UDP 47800**; eine Routerfreigabe ist dafür nicht nötig.
 3. Mitspieler: **Beitreten**, Adresse einfügen (z. B. `100.80.12.4:47800`). Sobald verbunden, wählt und teilt der Gastgeber den Spielstand direkt im Hauptfenster. Beide brauchen dieselbe Paketversion und passende zusätzliche Mods.
 4. Der Gastgeber klickt den grünen Knopf **Spiel für beide starten**. Beide Spiele laden den geteilten Stand automatisch. Sobald beide Karten bereit sind, gemeinsam fortsetzen und bauen.
@@ -173,11 +181,11 @@ Nach einem frischen Git-Checkout zuerst die native DLL wie unter **Entwickeln un
 powershell -NoProfile -File tools/package.ps1
 ```
 
-Ausgabe: `release/TF3-Multiplayer-v76-Windows.zip` sowie die zugehörige `.update.json` mit Version, Größe und Prüfsumme. Die ZIP enthält außerdem eine vollständige Dateiliste mit Prüfsummen. Ein vorhandenes Paket lässt sich mit `-Force` ersetzen. Der Paketbau prüft Versionen, Moddateien und die mitgelieferte DLL; er verändert keine Spielinstallation. Die ZIP-Dateien werden lokal erzeugt und sind nicht im Git-Repository enthalten.
+Ausgabe: `release/TF3-Multiplayer-v77-Windows.zip` sowie die zugehörige `.update.json` mit Version, Größe und Prüfsumme. Die ZIP enthält außerdem eine vollständige Dateiliste mit Prüfsummen. Ein vorhandenes Paket lässt sich mit `-Force` ersetzen. Der Paketbau prüft Versionen, Moddateien und die mitgelieferte DLL; er verändert keine Spielinstallation. Die ZIP-Dateien werden lokal erzeugt und sind nicht im Git-Repository enthalten.
 
 ## Tests auf einem PC
 
-Im **Testlabor** bleiben Allein-Test (100 m daneben), Gleiche-Stelle-Test nach Neuladen und simulierter Gastgeber verfügbar. Diese Tests ersetzen einen echten Zwei-PC-Test über Internet oder VPN nicht.
+Im **Testlabor** bleiben Allein-Test (100 m daneben), Gleiche-Stelle-Test nach Neuladen und simulierter Gastgeber verfügbar. Diese Tests ersetzen einen echten Zwei-PC-Test über Internet oder VPN nicht. Sie werden wie eine Runde zu zweit protokolliert; mit Zustimmung wird auch ein Fehlerbericht gesendet, im Log-Repo unter einer Sitzung, die mit `7e57` beginnt (1 Allein-Test, 2 Gleiche Stelle, 3 simulierter Gastgeber).
 
 Beim simulierten Gastgeber zeigt **Details prüfen** bestätigte, offene und nicht prüfbare Testteile, einschließlich fehlender Weltmessungen. Aufgezeichnete Aktionen gelten erst nach bestätigtem Nachbau als geprüft. Frühere Protokolle bleiben beim Neustart erhalten; ein hängender Nachbau endet nach 180 Sekunden ohne Fortschritt. Siehe [Testlabor-Auswertung und Ablauf](docs/testlabor-auswertung.md).
 

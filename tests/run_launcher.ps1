@@ -22,6 +22,23 @@ $rejected=$false; try { Resolve-LauncherEndpoint '127.0.0.1' '47800' | Out-Null 
 if(-not $rejected) { throw 'A restarted Internet client reused a dead local tunnel' }; $passed++
 $value=Resolve-LauncherEndpoint '100.80.12.4:47800' '47800'
 if($script:internetNeedsSetup -or $value.Address -ne '100.80.12.4') { throw 'Explicit VPN switch failed' }; $passed++
+# Test lab after an Internet session: the simulated host must still start on this PC.
+& {
+    $ast=[Management.Automation.Language.Parser]::ParseFile((Join-Path $Root 'launcher\launcher.ps1'),[ref]$null,[ref]$null)
+    Invoke-Expression $ast.Find({param($node)$node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq 'Install-LauncherSettings'},$true).Extent.Text
+    function Install-All { $script:labInstall=@($args); return 1 }
+    function Start-FakeHost([int]$port) { $script:labPort=$port }
+    function Write-LauncherLog {}
+    $script:internetNeedsSetup=$true; $script:labPort=0
+    $off=[pscustomobject]@{Checked=$false}; $clientRadio=$off; $spotRadio=$off; $loopRadio=$off
+    $fakeRadio=[pscustomobject]@{Checked=$true}; $portBox=[pscustomobject]@{Text='47800'}
+    $ipBox=[pscustomobject]@{Text='tf3mp-internet://old'}; $gameBox=[pscustomobject]@{Text=$env:TEMP}
+    $steam=''; $script:internetTunnel=$null
+    Install-LauncherSettings
+    if(-not $script:installOK -or $script:labPort -ne 47800 -or $script:labInstall[1] -ne 'client' -or $script:labInstall[3] -ne '127.0.0.1') { throw 'Simulated host did not start after an Internet session' }
+    if(-not $script:internetNeedsSetup) { throw 'A local test cleared the pending Internet setup' }
+}
+$passed++
 foreach($script in @('launcher\launcher.ps1','launcher\view.ps1','launcher\lobby-ui.ps1','tools\lobby.ps1','tools\session.ps1','tools\resync.ps1','tools\save-transfer.ps1','tools\transport.ps1','tools\fake-partner.ps1','tools\same-spot.ps1','tools\internet.ps1','tools\internet-view.ps1','tools\internet-firewall.ps1')) {
     $tokens=$null; $errors=$null
     [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $Root $script),[ref]$tokens,[ref]$errors)
