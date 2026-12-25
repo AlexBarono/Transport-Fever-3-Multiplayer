@@ -68,7 +68,7 @@ static void test_counts_and_status(void) {
     queue_counts(&outbox, &a, &d); CHECK(a == 2 && d == 2);
     queue_counts(&inbox, &a, &d); CHECK(a == 1 && d == 1);
     net_status(status, sizeof(status));
-    CHECK(strstr(status, "version=16\r\n") != NULL);
+    CHECK(strstr(status, "version=" PROXY_VERSION "\r\n") != NULL);
     CHECK(strstr(status, "outbox_actions=2\r\noutbox_diagnostics=2\r\n") != NULL);
     CHECK(strstr(status, "inbox_actions=1\r\ninbox_diagnostics=1\r\n") != NULL);
     CHECK(strstr(status, "outbox_oldest_token=action\r\n") != NULL);
